@@ -1,0 +1,36 @@
+# CASD template for openspec/config.yaml. Replace each <...> and keep the rest.
+# OpenSpec passes `context` to every artifact's instructions, each `rules` list
+# to its own artifact, and each `operations` guidance list to that operation.
+schema: spec-driven
+context: |
+  This project follows CASD: read the CASD section of AGENTS.md before any work.
+  Hold state: <"No hold." or the modules on hold, who decided it and when>.
+  Next eligible work: <the change or task to pick up next, or "none until the developer decides">.
+  The developer owns product intent. Written confirmation in the working conversation
+  is enough for material decisions; record a summary with the reviewed Git revision.
+  Each change keeps its implementation work in its own tasks.md.
+rules:
+  proposal:
+    - State the observable success condition and the affected requirement IDs.
+    - List assumptions or alternative readings that could change the result, and the open questions.
+    - Record the developer's approval as a summary naming what, who, when, where and the reviewed Git revision.
+  specs:
+    - Requirement headings carry only the ID; retitle with RENAMED and never reuse a removed ID.
+    - Give every requirement at least one scenario with WHEN and THEN.
+    - A delta that creates a capability starts with a Purpose of at least 50 characters.
+  design:
+    - If the change adds or alters a trust boundary, include the Security section described in AGENTS.md.
+    - Choose the least complex design that meets the approved behavior, and name the need behind any extension.
+  tasks:
+    - Write vertical slices that can each be checked on their own, with explicit blockers.
+    - Each task names its observable check; record evidence with the revision, environment and result.
+operations:
+  apply:
+    guidance:
+      - Work one eligible task at a time and escalate new product questions to the developer.
+      - After each new candidate commit, rerun the project's gates and record the results in tasks.md.
+  archive:
+    guidance:
+      - Archive only with casd/bin/casd-archive <change> --reviewed <revision>, after the developer's acceptance.
+      - Do not use a generated archive or sync workflow, and do not pass bypass options to openspec archive.
+      - Leave the result uncommitted for the developer to review.
