@@ -1,0 +1,365 @@
+#!/usr/bin/env python3
+"""Archive an approved OpenSpec change under CASD's rules.
+
+    casd-archive <change> --reviewed <revision>
+
+<revision> is the Git revision named in the developer's latest recorded
+approval of the change. Run from anywhere inside the project, on a clean tree.
+
+Before the archive, any of these blocks it and nothing is changed (exit 1):
+  - the proposal, design or deltas differ from <revision>;
+  - a touched baseline requirement changed since <revision>;
+  - a requirement ID is duplicated across capabilities, or a delta adds an ID
+    that was retired (removed by an archived change, or listed in casd.toml);
+  - a delta creates a capability without a "## Purpose" section;
+  - planning is incomplete, a task is unchecked or the tree is not clean;
+  - strict validation of the change or a configured project gate fails.
+Other active changes that touch the same requirements are reported.
+
+The archive runs as `openspec archive <change> --yes`, with no bypass options.
+Afterwards the helper repairs relative links anywhere in the project's Markdown
+that the move broke, fails on any link it broke and could not repair, checks
+that requirements the change did not touch changed only in whitespace,
+revalidates, and repeats the validation and link check on a fresh copy of the
+files Git would commit. A failure here exits 3 and leaves the result in the
+working tree for inspection. The helper never commits or pushes.
+
+OpenSpec comes from $OPENSPEC or PATH. Project settings live in
+openspec/casd.toml:
+
+    kit_version = "0.1.0"
+    retired_ids = ["R7"]          # optional: IDs retired before adoption
+    [archive]
+    gates = ["scripts/check.sh"]  # optional: commands run from the project root
+"""
+
+import argparse
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import tomllib
+from pathlib import Path
+
+KIT_DIR = Path(__file__).resolve().parent.parent
+REQUIREMENT = re.compile(r"^### Requirement:[ \t]*(.+?)[ \t]*#*[ \t]*$")
+SECTION = re.compile(r"^## ")
+LINK = re.compile(r"\]\(([^)\s]+)\)")
+
+
+class Blocked(Exception):
+    pass
+
+
+def say(kind, message):
+    print(f"{kind:5} {message}", flush=True)
+
+
+def run(cmd, cwd, check=True, env=None):
+    result = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, env=env)
+    if check and result.returncode:
+        raise Blocked(f"{shlex.join(cmd)} failed ({result.returncode}): {(result.stderr or result.stdout).strip()[-400:]}")
+    return result
+
+
+def git(root, *args, check=True):
+    return run(["git", *args], root, check).stdout.strip()
+
+
+def openspec_cli():
+    cli = os.environ.get("OPENSPEC") or shutil.which("openspec")
+    if not cli:
+        raise Blocked("OpenSpec is not installed: put `openspec` on PATH or set OPENSPEC")
+    if not (os.path.isfile(cli) and os.access(cli, os.X_OK)):
+        raise Blocked(f"OPENSPEC names {cli}, which is not an executable file")
+    return cli
+
+
+def native(cli, root, *args):
+    return json.loads(run([cli, *args, "--json"], root).stdout)
+
+
+# --- Markdown requirement blocks --------------------------------------------
+
+def blocks(text):
+    """Split a spec into {name: block}. Text outside any requirement (title, Purpose,
+    section headings) collects under the empty name, the preamble."""
+    out, key = {"": []}, ""
+    for line in text.splitlines():
+        if match := REQUIREMENT.match(line):
+            key = match.group(1)
+            out[key] = []
+        elif SECTION.match(line):
+            key = ""
+        out[key].append(line)
+    return {name: "\n".join(lines) for name, lines in out.items()}
+
+
+def section_names(text, section):
+    """Requirement names under one "## <section> Requirements" heading of a delta."""
+    names, inside = set(), False
+    for line in text.splitlines():
+        if SECTION.match(line):
+            inside = line.strip().lower() == f"## {section.lower()} requirements"
+        elif inside and (match := REQUIREMENT.match(line)):
+            names.add(match.group(1))
+    return names
+
+
+def squash(text):
+    return " ".join(text.split())
+
+
+def file_at(root, revision, path):
+    result = run(["git", "show", f"{revision}:{path}"], root, check=False)
+    return result.stdout if result.returncode == 0 else None
+
+
+# --- Pre-archive checks -------------------------------------------------------
+
+def delta_keys(change_json):
+    keys = set()
+    for delta in change_json.get("deltas", []):
+        names = set()
+        for item in [delta.get("requirement")] + list(delta.get("requirements") or []):
+            if isinstance(item, dict) and item.get("name"):
+                names.add(item["name"])
+        for key in ("rename", "renamed"):
+            if isinstance(delta.get(key), dict):
+                names.update(v for v in (delta[key].get("from"), delta[key].get("to")) if v)
+        keys.update((delta["spec"], name) for name in names)
+    return keys
+
+
+def baseline_ids(root):
+    ids = {}
+    for spec in sorted((root / "openspec/specs").glob("*/spec.md")):
+        for name in blocks(spec.read_text()):
+            if name:
+                ids.setdefault(name, []).append(spec.parent.name)
+    return ids
+
+
+def retired_ids(root, config):
+    retired = set(config.get("retired_ids", []))
+    for delta in (root / "openspec/changes/archive").glob("*/specs/*/spec.md"):
+        retired |= section_names(delta.read_text(), "REMOVED")
+    return retired
+
+
+def pre_archive(cli, root, change, reviewed, config):
+    folder = f"openspec/changes/{change}"
+    if git(root, "status", "--porcelain"):
+        raise Blocked("the working tree is not clean")
+    if not (root / folder).is_dir():
+        raise Blocked(f"no active change named {change}")
+    head = git(root, "rev-parse", "HEAD")
+    if run(["git", "merge-base", "--is-ancestor", reviewed, head], root, check=False).returncode:
+        raise Blocked(f"the reviewed revision {reviewed} is not an ancestor of HEAD")
+    say("ok", f"reviewed revision {git(root, 'rev-parse', '--short', reviewed)} is in HEAD's history")
+
+    version = run([cli, "--version"], root).stdout.strip()
+    verified = (KIT_DIR / "verified-openspec.txt").read_text().split()
+    if version in verified:
+        say("ok", f"OpenSpec {version} is a verified version")
+    else:
+        say("WARN", f"OpenSpec {version} is not verified with this kit (verified: {', '.join(verified)}); run kit/tests to verify it")
+
+    inputs = [f"{folder}/proposal.md", f"{folder}/design.md", f"{folder}/specs"]
+    if file_at(root, reviewed, f"{folder}/proposal.md") is None:
+        raise Blocked(f"the change has no proposal at the reviewed revision {reviewed}")
+    changed = git(root, "diff", "--name-only", reviewed, head, "--", *inputs)
+    if changed:
+        raise Blocked("reviewed inputs changed since the approval: " + ", ".join(changed.splitlines()))
+    say("ok", "proposal, design and deltas match the reviewed revision")
+
+    status = native(cli, root, "status", "--change", change)
+    if not status.get("isPlanningComplete"):
+        raise Blocked("planning artifacts are incomplete")
+    apply = native(cli, root, "instructions", "apply", "--change", change)
+    progress = apply.get("progress", {})
+    if apply.get("state") != "all_done" or progress.get("total", 0) < 1:
+        raise Blocked(f"tasks are not all checked ({progress.get('complete')}/{progress.get('total')})")
+    say("ok", f"planning complete; {progress['complete']}/{progress['total']} tasks checked (navigation only, not review evidence)")
+
+    keys = delta_keys(native(cli, root, "show", change, "--type", "change"))
+    for capability in sorted({cap for cap, _ in keys}):
+        path = f"openspec/specs/{capability}/spec.md"
+        before, now = file_at(root, reviewed, path), file_at(root, head, path)
+        if (before is None) != (now is None):
+            raise Blocked(f"capability {capability} was {'created' if now else 'deleted'} since the reviewed revision")
+        if before is None:
+            delta = (root / folder / "specs" / capability / "spec.md").read_text()
+            if not re.search(r"^## Purpose\s*$", delta, re.M):
+                raise Blocked(f"the delta creating capability {capability} has no '## Purpose' section")
+            continue
+        old, new = blocks(before), blocks(now)
+        for cap, name in sorted(keys):
+            if cap == capability and old.get(name) != new.get(name):
+                raise Blocked(f"baseline requirement {capability}/{name} changed since the reviewed revision")
+    say("ok", f"touched baseline unchanged since review ({len(keys)} requirement(s))")
+
+    ids = baseline_ids(root)
+    duplicates = {name: caps for name, caps in ids.items() if len(caps) > 1}
+    if duplicates:
+        raise Blocked("duplicate requirement IDs in the baseline: " + ", ".join(f"{n} ({'/'.join(c)})" for n, c in sorted(duplicates.items())))
+    retired = retired_ids(root, config)
+    for delta in sorted((root / folder / "specs").glob("*/spec.md")):
+        capability = delta.parent.name
+        for name in sorted(section_names(delta.read_text(), "ADDED")):
+            if name in retired:
+                raise Blocked(f"{capability}/{name} reuses a retired requirement ID")
+            elsewhere = [cap for cap in ids.get(name, []) if cap != capability]
+            if elsewhere:
+                raise Blocked(f"{capability}/{name} duplicates an ID in {', '.join(elsewhere)}")
+    say("ok", f"requirement IDs unique; no retired ID reused ({len(retired)} retired)")
+
+    for other in sorted((root / "openspec/changes").iterdir()):
+        if other.is_dir() and other.name not in (change, "archive") and any((other / "specs").glob("*/spec.md")):
+            common = keys & delta_keys(native(cli, root, "show", other.name, "--type", "change"))
+            if common:
+                say("WARN", f"active change {other.name} also touches " + ", ".join(sorted(f"{c}/{n}" for c, n in common)))
+
+    run([cli, "validate", change, "--type", "change", "--strict"], root)
+    say("ok", "strict validation of the change passed")
+
+    for gate in config.get("archive", {}).get("gates", []):
+        result = subprocess.run(shlex.split(gate), cwd=root)
+        if result.returncode:
+            raise Blocked(f"project gate failed ({result.returncode}): {gate}")
+        say("ok", f"project gate passed: {gate}")
+    if git(root, "status", "--porcelain"):
+        raise Blocked("a project gate modified the working tree")
+    return keys
+
+
+# --- Post-archive checks ------------------------------------------------------
+
+def local_links(text):
+    for match in LINK.finditer(text):
+        target = match.group(1).split("#", 1)[0]
+        if target and not re.match(r"^[a-z][a-z0-9+.-]*:", target, re.I) and not target.startswith("/"):
+            yield target
+
+
+def markdown_files(root):
+    listed = git(root, "ls-files", "--cached", "--others", "--exclude-standard", "-z", "--", "*.md")
+    return [root / name for name in listed.split("\0") if name and (root / name).is_file()]
+
+
+def broken_links(root, paths):
+    return {(p.relative_to(root).as_posix(), t) for p in paths
+            for t in set(local_links(p.read_text())) if not (p.parent / t).exists()}
+
+
+def repair_links(path, authored_dir, old_root, archived):
+    """Rewrite each broken link in path whose target, resolved from where the text was
+    written, lies in the moved change folder or still exists elsewhere."""
+    text, fixed = path.read_text(), []
+    for target in sorted(set(local_links(text))):
+        if (path.parent / target).exists():
+            continue
+        original = Path(os.path.normpath(authored_dir / target))
+        if original.is_relative_to(old_root):
+            original = archived / original.relative_to(old_root)
+        if original.exists():
+            new = Path(os.path.relpath(original, path.parent)).as_posix()
+            text = text.replace(f"]({target})", f"]({new})").replace(f"]({target}#", f"]({new}#")
+            fixed.append((target, new))
+    if fixed:
+        path.write_text(text)
+    return fixed
+
+
+def post_archive(cli, root, change, keys, broken_before):
+    archive_root = root / "openspec/changes/archive"
+    matches = [p for p in archive_root.iterdir() if p.is_dir() and re.fullmatch(rf"\d{{4}}-\d{{2}}-\d{{2}}-{re.escape(change)}", p.name)]
+    if len(matches) != 1:
+        raise Blocked(f"expected one archived folder for {change}, found {len(matches)}")
+    archived, old_root = matches[0], root / "openspec/changes" / change
+    say("ok", f"archived as {archived.relative_to(root)}")
+
+    # Text moved by the archive was written relative to its old place: archived
+    # files under the change folder, new baseline text in the change's deltas.
+    authored = {path: old_root / path.parent.relative_to(archived) for path in archived.rglob("*.md")}
+    for capability in sorted({cap for cap, _ in keys}):
+        authored[root / "openspec/specs" / capability / "spec.md"] = old_root / "specs" / capability
+    for path in markdown_files(root):
+        for old, new in repair_links(path, authored.get(path, path.parent), old_root, archived):
+            say("fix", f"{path.relative_to(root)}: {old} -> {new}")
+    broken_now = broken_links(root, markdown_files(root))
+    if broken_now - broken_before:
+        raise Blocked("links broken by the archive: " + "; ".join(f"{p}: {t}" for p, t in sorted(broken_now - broken_before)))
+    say("ok", "the archive broke no relative link in the project's Markdown files")
+
+    for capability in sorted({cap for cap, _ in keys}):
+        path = f"openspec/specs/{capability}/spec.md"
+        before = file_at(root, "HEAD", path)
+        if before is None:
+            continue
+        old, new = blocks(before), blocks((root / path).read_text())
+        touched = {name for cap, name in keys if cap == capability}
+        for name in sorted(set(old) - touched):
+            if name in new and squash(old[name]) != squash(new[name]):
+                raise Blocked(f"{capability}/{name or '(preamble)'} changed beyond whitespace although the change did not touch it")
+            if name and name not in new:
+                raise Blocked(f"{capability}/{name} disappeared although the change did not touch it")
+    say("ok", "requirements outside the change changed only in whitespace, if at all")
+
+    run([cli, "validate", "--all", "--strict"], root)
+    run([cli, "validate", "--archived"], root)
+    say("ok", "strict validation and archived validation passed")
+
+    with tempfile.TemporaryDirectory() as temp:
+        index = Path(temp, "index")
+        env = dict(os.environ, GIT_INDEX_FILE=str(index))
+        run(["git", "read-tree", "HEAD"], root, env=env)
+        run(["git", "add", "-A"], root, env=env)
+        tree = run(["git", "write-tree"], root, env=env).stdout.strip()
+        tarball, copy = Path(temp, "tree.tar"), Path(temp, "copy")
+        run(["git", "archive", "--output", str(tarball), tree], root)
+        with tarfile.open(tarball) as tar:
+            tar.extractall(copy, filter="data")
+        run([cli, "validate", "--all", "--strict"], copy)
+        run([cli, "validate", "--archived"], copy)
+        bad = broken_links(copy, list(copy.rglob("*.md"))) - broken_before
+        if bad:
+            raise Blocked("fresh copy has broken links: " + "; ".join(f"{p}: {t}" for p, t in sorted(bad)))
+    say("ok", "a fresh copy of the files Git would commit validates and its links resolve")
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Archive an approved OpenSpec change under CASD's rules.")
+    parser.add_argument("change")
+    parser.add_argument("--reviewed", required=True, help="revision named in the latest recorded approval")
+    args = parser.parse_args()
+    try:
+        root = Path(git(Path.cwd(), "rev-parse", "--show-toplevel"))
+        reviewed = git(root, "rev-parse", "--verify", args.reviewed + "^{commit}")
+        settings = root / "openspec/casd.toml"
+        config = tomllib.loads(settings.read_text()) if settings.exists() else {}
+        cli = openspec_cli()
+        keys = pre_archive(cli, root, args.change, reviewed, config)
+        broken_before = broken_links(root, markdown_files(root))
+    except Blocked as err:
+        say("BLOCK", str(err))
+        say("", "nothing was changed")
+        return 1
+    try:
+        run([cli, "archive", args.change, "--yes"], root)
+        post_archive(cli, root, args.change, keys, broken_before)
+    except Blocked as err:
+        say("FAIL", str(err))
+        say("", "the archive result is uncommitted; inspect it, or undo with: git checkout -- . && git clean -fd openspec")
+        return 3
+    say("done", "review the uncommitted result with `git status` and `git diff`, then commit it yourself")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
