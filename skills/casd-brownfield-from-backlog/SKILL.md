@@ -1,6 +1,8 @@
 ---
 name: casd-brownfield-from-backlog
 description: Start CASD adoption of an existing project whose intended behavior lives in user stories, tickets or issues with acceptance criteria. Use when the developer authorizes adoption and the project's backlog, in files or a tracker, is the main record of what was agreed.
+metadata:
+  kit-version: "0.3.0"
 ---
 
 # Adopt an existing project: from a story or ticket backlog

@@ -31,6 +31,6 @@ operations:
       - After each new candidate commit, rerun the project's gates and record the results in tasks.md.
   archive:
     guidance:
-      - Archive only with casd/bin/casd-archive <change> --reviewed <revision>, after the developer's acceptance.
+      - Archive only with the casd-accept skill's helper, scripts/casd-archive <change> --reviewed <revision>, after the developer's acceptance.
       - Do not use a generated archive or sync workflow, and do not pass bypass options to openspec archive.
       - Leave the result uncommitted for the developer to review.

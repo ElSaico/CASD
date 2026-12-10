@@ -17,7 +17,7 @@ import textwrap
 import unittest
 from pathlib import Path
 
-HELPER = Path(__file__).resolve().parent.parent / "bin" / "casd-archive"
+HELPER = Path(__file__).resolve().parent.parent / "skills" / "casd-accept" / "scripts" / "casd-archive"
 OPENSPEC = os.environ.get("OPENSPEC") or shutil.which("openspec")
 PURPOSE = "Core behavior that the fixture project uses to exercise the CASD archive helper."
 
@@ -228,6 +228,23 @@ class ArchiveHelper(unittest.TestCase):
         code, out = p.archive("c", head, openspec=fake)
         self.assertEqual(code, 0, out)
         self.assertIn("OpenSpec 9.9.9 is not verified", out)
+
+    def test_project_on_another_kit_version_warns(self):
+        p = self.project('kit_version = "0.0.1"\n')
+        add_change(p.root, "c", {"core": MODIFY_C1})
+        head = p.commit("change")
+        code, out = p.archive("c", head)
+        self.assertEqual(code, 0, out)
+        self.assertIn("the project records kit 0.0.1, but the installed CASD skills are", out)
+
+    def test_project_on_the_skills_kit_version_does_not_warn(self):
+        version = (Path(__file__).resolve().parent.parent / "VERSION").read_text().strip()
+        p = self.project(f'kit_version = "{version}"\n')
+        add_change(p.root, "c", {"core": MODIFY_C1})
+        head = p.commit("change")
+        code, out = p.archive("c", head)
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("the project records kit", out)
 
     def test_passing_gate_runs(self):
         p = self.project('[archive]\ngates = ["true"]\n')

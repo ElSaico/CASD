@@ -1,6 +1,8 @@
 ---
 name: casd-frame
 description: Frame the outcome of a new CASD change before anything is specified. Use when the developer asks for new behavior, a fix with user-visible effect, or a new capability, and no change folder exists for it yet.
+metadata:
+  kit-version: "0.3.0"
 ---
 
 # Frame the outcome

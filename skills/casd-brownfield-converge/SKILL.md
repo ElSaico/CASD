@@ -1,6 +1,8 @@
 ---
 name: casd-brownfield-converge
 description: Finish CASD adoption of an existing project, turning a draft adoption mapping into reviewed baseline specs, proposed changes and a verified handoff. Use after one or more casd-brownfield-from-* entry skills have produced a draft mapping at a frozen revision.
+metadata:
+  kit-version: "0.3.0"
 ---
 
 # Adopt an existing project: convergence
@@ -24,7 +26,7 @@ description: Finish CASD adoption of an existing project, turning a draft adopti
 
    A row may point to several targets, and several rows to one target. Show the developer every material contradiction with its user-visible alternatives, and record who settled it and on what basis. A reinterpretation of meaning is the developer's decision, never yours.
 3. **Prepare the candidate:**
-   - Install the kit as its README describes, if it is not installed yet.
+   - Set the project up with `casd-setup`, if it is not set up yet.
    - Write `openspec/specs/<capability>/spec.md` for accepted behavior only. Each starts with a `## Purpose` of at least 50 characters. Requirement headings carry the original ID; give new IDs only to contracts that had none, and say so in the mapping.
    - Put pending behavior into proposed changes under `openspec/changes/`, each still needing its own approval.
    - Leave the original documents in place, marked historical, superseded at the reference revision, or kept for another named purpose. Do not invent past OpenSpec changes.

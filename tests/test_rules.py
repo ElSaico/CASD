@@ -12,8 +12,7 @@ import tomllib
 import unittest
 from pathlib import Path
 
-KIT = Path(__file__).resolve().parent.parent
-RULES = KIT / "rules"
+RULES = Path(__file__).resolve().parent.parent / "skills" / "casd-setup" / "assets"
 OPENSPEC = os.environ.get("OPENSPEC") or shutil.which("openspec")
 
 

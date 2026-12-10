@@ -1,0 +1,192 @@
+#!/usr/bin/env python3
+"""Install or update CASD in a project.
+
+    python3 <casd-setup skill folder>/scripts/install <project> [--infrastructure]
+
+The CASD skills run from the developer's user-level skills folder; nothing
+is copied into the project. Run this against the root of the project's Git
+repository, on a clean tree. It:
+  - adds the CASD section to AGENTS.md, or replaces it between its markers,
+    and does the same for the infrastructure block when --infrastructure is
+    given or the block is already there;
+  - creates openspec/config.yaml from the template if the project has none;
+    an existing file is never rewritten, and is reported for a manual merge;
+  - creates openspec/casd.toml if missing, and sets its kit_version to this
+    skill's version, refusing to lower it.
+It warns when the other CASD skills are not installed beside this one, then
+lists the placeholders left to fill. It never commits or pushes.
+
+Exit codes: 0 installed (see the report for what is left to do), 1 blocked
+with nothing changed.
+"""
+
+import argparse
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+SKILL = Path(__file__).resolve().parent.parent  # the casd-setup skill folder
+RULES = SKILL / "assets"
+KIT_SKILLS = ["casd-frame", "casd-depth", "casd-specify", "casd-apply", "casd-accept",
+              "casd-brownfield-from-specs", "casd-brownfield-from-backlog", "casd-brownfield-from-code",
+              "casd-brownfield-converge", "casd-greenfield-from-idea", "casd-greenfield-from-brief",
+              "casd-greenfield-from-research", "casd-greenfield-from-prototype", "casd-greenfield-from-rules",
+              "casd-greenfield-from-design", "casd-greenfield-converge"]
+SECTION = ("<!-- CASD rules.", "<!-- End of CASD rules. -->")
+INFRA = ("<!-- Optional CASD block", "<!-- End of CASD infrastructure guardrails. -->")
+PLACEHOLDER = re.compile(r"<[^<>\n]* [^<>\n]*>")  # <change> alone is command syntax
+
+
+def say(status, message):
+    print(f"{status:5} {message}")
+
+
+def block(message):
+    say("BLOCK", message)
+    sys.exit(1)
+
+
+def release(version):
+    return tuple(int(part) for part in re.findall(r"\d+", version))
+
+
+def git(root, *args):
+    return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True)
+
+
+def span(lines, markers, name):
+    """Index range of a marked block in lines, None if absent; blocks if malformed."""
+    starts = [i for i, line in enumerate(lines) if line.startswith(markers[0])]
+    ends = [i for i, line in enumerate(lines) if line.strip() == markers[1]]
+    if not starts and not ends:
+        return None
+    if len(starts) != 1 or len(ends) != 1 or ends[0] < starts[0]:
+        block(f"AGENTS.md has unbalanced or repeated {name} markers; fix them by hand first")
+    return starts[0], ends[0] + 1
+
+
+def plan_agents(project, infrastructure):
+    """The new AGENTS.md text and a report line; blocks on bad markers before anything is written."""
+    path = project / "AGENTS.md"
+    lines = path.read_text().splitlines() if path.exists() else []
+    section = (RULES / "AGENTS.md").read_text().splitlines()
+    infra = (RULES / "AGENTS-infrastructure.md").read_text().splitlines()
+    where = span(lines, SECTION, "CASD")
+    existing_infra = span(lines, INFRA, "infrastructure")
+    if existing_infra:  # taken out here and put back, updated, below the CASD section
+        infrastructure = True
+        start = existing_infra[0]
+        del lines[start:existing_infra[1]]
+        if start > 0 and lines[start - 1] == "" and (start == len(lines) or lines[start] == ""):
+            del lines[start - 1]
+        where = span(lines, SECTION, "CASD")
+    if where:
+        lines[where[0]:where[1]] = section
+        end = where[0] + len(section)
+    else:
+        if lines and lines[-1] != "":
+            lines.append("")
+        lines += section
+        end = len(lines)
+    if infrastructure:
+        block_lines = [""] + infra
+        if end < len(lines) and lines[end] != "":
+            block_lines.append("")
+        lines[end:end] = block_lines
+    action = "updated in" if where else ("added to" if path.exists() else "created in")
+    message = f"CASD section {action} AGENTS.md" + (", with the infrastructure block" if infrastructure else "")
+    return "\n".join(lines) + "\n", message
+
+
+def skill_version(folder):
+    match = re.search(r'(?m)^\s+kit-version:\s*"?([^"\s]+)', (folder / "SKILL.md").read_text())
+    return match.group(1) if match else None
+
+
+def check_skills(version):
+    """Warn when the CASD skills beside this one are missing or from another kit version."""
+    missing = [name for name in KIT_SKILLS if not (SKILL.parent / name / "SKILL.md").is_file()]
+    if missing:
+        say("WARN", f"not installed beside casd-setup: {', '.join(missing)}; install every CASD skill from the same kit")
+    other = [name for name in KIT_SKILLS if name not in missing and skill_version(SKILL.parent / name) != version]
+    if other:
+        say("WARN", f"from another kit version than casd-setup {version}: {', '.join(other)}")
+    if not missing and not other:
+        say("ok", f"all {len(KIT_SKILLS)} CASD skills are installed beside casd-setup, at kit {version}")
+
+
+def install_config(project):
+    path = project / "openspec/config.yaml"
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(RULES / "openspec-config.yaml", path)
+        say("ok", "created openspec/config.yaml from the template")
+    elif "This project follows CASD" in path.read_text():
+        say("TODO", f"openspec/config.yaml exists: compare it with {RULES / 'openspec-config.yaml'} and merge any change")
+    else:
+        say("TODO", f"openspec/config.yaml exists without CASD: merge in the context, rules and operations of {RULES / 'openspec-config.yaml'}, keeping its schema")
+
+
+def install_toml(project, version):
+    path = project / "openspec/casd.toml"
+    text = path.read_text() if path.exists() else (RULES / "casd.toml").read_text()
+    line = f'kit_version = "{version}"'
+    text, count = re.subn(r"(?m)^kit_version\s*=.*$", line, text)
+    if not count:
+        text = line + "\n" + text
+    path.parent.mkdir(parents=True, exist_ok=True)
+    existed = path.exists()
+    path.write_text(text)
+    say("ok", f"{'updated' if existed else 'created'} openspec/casd.toml with kit_version {version}")
+
+
+def check_openspec():
+    found = shutil.which("openspec")
+    if not found:
+        say("WARN", "OpenSpec is not on PATH; install it yourself before using the kit (the kit never installs it)")
+        return
+    out = subprocess.run([found, "--version"], capture_output=True, text=True).stdout.strip()
+    say("ok", f"OpenSpec {out} found; casd-accept's helper checks it against the verified versions")
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Install or update the CASD kit in a project.")
+    parser.add_argument("project", type=Path)
+    parser.add_argument("--infrastructure", action="store_true",
+                        help="add the optional infrastructure guardrails to AGENTS.md")
+    args = parser.parse_args()
+    project = args.project.resolve()
+
+    top = git(project, "rev-parse", "--show-toplevel") if project.is_dir() else None
+    if not top or top.returncode or Path(top.stdout.strip()).resolve() != project:
+        block(f"{project} is not the root of a Git repository")
+    if git(project, "status", "--porcelain").stdout.strip():
+        block("the project's working tree is not clean; commit or stash first, so the installation is reviewed on its own")
+    version = skill_version(SKILL)
+    settings = project / "openspec/casd.toml"
+    recorded = re.search(r'(?m)^kit_version\s*=\s*"([^"]*)"', settings.read_text()) if settings.exists() else None
+    if recorded and re.fullmatch(r"[\d.]+", recorded.group(1)):
+        old = recorded.group(1)
+        if release(old) > release(version):
+            block(f"the project has kit {old}, newer than this skill's {version}; install a newer casd-setup instead")
+        say("ok", f"updating the kit from {old} to {version}")
+
+    agents, message = plan_agents(project, args.infrastructure)
+    check_openspec()
+    check_skills(version)
+    (project / "AGENTS.md").write_text(agents)
+    say("ok", message)
+    install_config(project)
+    install_toml(project, version)
+
+    for name in ("openspec/config.yaml", "openspec/casd.toml"):
+        for number, line in enumerate((project / name).read_text().splitlines(), 1):
+            if not line.lstrip().startswith("#") and PLACEHOLDER.search(line):
+                say("TODO", f"{name}:{number}: fill in {PLACEHOLDER.search(line).group(0)}")
+    say("done", "review `git status` and `git diff` with the developer, then commit the installation as one change")
+
+
+if __name__ == "__main__":
+    main()

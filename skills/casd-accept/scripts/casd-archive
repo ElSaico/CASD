@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Archive an approved OpenSpec change under CASD's rules.
 
-    casd-archive <change> --reviewed <revision>
+    python3 <casd-accept skill folder>/scripts/casd-archive <change> --reviewed <revision>
 
 <revision> is the Git revision named in the developer's latest recorded
 approval of the change. Run from anywhere inside the project, on a clean tree.
@@ -27,7 +27,7 @@ working tree for inspection. The helper never commits or pushes.
 OpenSpec comes from $OPENSPEC or PATH. Project settings live in
 openspec/casd.toml:
 
-    kit_version = "0.1.0"
+    kit_version = "0.3.0"
     retired_ids = ["R7"]          # optional: IDs retired before adoption
     [archive]
     gates = ["scripts/check.sh"]  # optional: commands run from the project root
@@ -46,7 +46,7 @@ import tempfile
 import tomllib
 from pathlib import Path
 
-KIT_DIR = Path(__file__).resolve().parent.parent
+HERE = Path(__file__).resolve().parent  # casd-accept/scripts, wherever the skill is installed
 REQUIREMENT = re.compile(r"^### Requirement:[ \t]*(.+?)[ \t]*#*[ \t]*$")
 SECTION = re.compile(r"^## ")
 LINK = re.compile(r"\]\(([^)\s]+)\)")
@@ -164,11 +164,16 @@ def pre_archive(cli, root, change, reviewed, config):
     say("ok", f"reviewed revision {git(root, 'rev-parse', '--short', reviewed)} is in HEAD's history")
 
     version = run([cli, "--version"], root).stdout.strip()
-    verified = (KIT_DIR / "verified-openspec.txt").read_text().split()
+    verified = (HERE / "verified-openspec.txt").read_text().split()
     if version in verified:
         say("ok", f"OpenSpec {version} is a verified version")
     else:
-        say("WARN", f"OpenSpec {version} is not verified with this kit (verified: {', '.join(verified)}); run kit/tests to verify it")
+        say("WARN", f"OpenSpec {version} is not verified with this kit (verified: {', '.join(verified)}); run the kit's tests to verify it")
+    ours = re.search(r'(?m)^\s+kit-version:\s*"?([^"\s]+)', (HERE.parent / "SKILL.md").read_text())
+    recorded = config.get("kit_version")
+    if ours and recorded != ours.group(1):
+        say("WARN", f"the project records kit {recorded}, but the installed CASD skills are {ours.group(1)}; "
+                    "set the project up again with casd-setup, or install the matching skills")
 
     inputs = [f"{folder}/proposal.md", f"{folder}/design.md", f"{folder}/specs"]
     if file_at(root, reviewed, f"{folder}/proposal.md") is None:
