@@ -60,6 +60,21 @@ The system SHALL greet the user by name.
 - **THEN** the system greets them by name
 """
 
+REMOVE_C2 = """## REMOVED Requirements
+
+### Requirement: C2
+
+**Reason**: The fixture no longer says goodbye.
+
+**Migration**: None.
+"""
+
+RENAME_C2 = """## RENAMED Requirements
+
+- FROM: `### Requirement: C2`
+- TO: `### Requirement: C3`
+"""
+
 NEW_THING = """## Purpose
 
 The thing capability exists so the fixture can check how new capabilities are archived.
@@ -164,6 +179,36 @@ class ArchiveHelper(unittest.TestCase):
         self.assertIn("by name", (p.root / "openspec/specs/core/spec.md").read_text())
         self.assertEqual(git(p.root, "rev-parse", "HEAD"), head, "the helper committed")
         self.assertFalse(p.clean(), "the archive result should be left uncommitted")
+        self.assertIn("the new baseline reads exactly as the accepted deltas", out)
+        self.assertIn("nothing differs from what the developer accepted", out)
+
+    def test_removed_requirement_matches_its_delta(self):
+        p = self.project()
+        add_change(p.root, "c", {"core": REMOVE_C2})
+        code, out = p.archive("c", p.commit("change"))
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("Requirement: C2", (p.root / "openspec/specs/core/spec.md").read_text())
+        self.assertIn("reads exactly as the accepted deltas", out)
+
+    def test_renamed_requirement_matches_its_delta(self):
+        p = self.project()
+        add_change(p.root, "c", {"core": RENAME_C2})
+        code, out = p.archive("c", p.commit("change"))
+        self.assertEqual(code, 0, out)
+        self.assertIn("Requirement: C3", (p.root / "openspec/specs/core/spec.md").read_text())
+        self.assertIn("reads exactly as the accepted deltas", out)
+
+    def test_whitespace_only_rewrite_of_a_touched_requirement_passes(self):
+        p = self.project()
+        add_change(p.root, "c", {"core": MODIFY_C1})
+        head = p.commit("change")
+        fake = wrapper(self.temp, """
+            "$REAL" "$@" || exit $?
+            [ "$1" = archive ] && sed -i 's/^The system SHALL greet the user by name\\.$/The system SHALL greet  the user by name./' openspec/specs/core/spec.md
+            exit 0""")
+        code, out = p.archive("c", head, openspec=fake)
+        self.assertEqual(code, 0, out)
+        self.assertIn("reads exactly as the accepted deltas", out)
 
     def test_link_from_outside_into_the_change_is_repaired(self):
         p = self.project()
@@ -345,6 +390,44 @@ class ArchiveHelper(unittest.TestCase):
         code, out = p.archive("c", head, openspec=fake)
         self.assertEqual(code, 3, out)
         self.assertIn("core/C2 changed beyond whitespace", out)
+
+    def test_touched_requirement_unlike_its_delta_needs_review(self):
+        p = self.project()
+        add_change(p.root, "c", {"core": MODIFY_C1})
+        head = p.commit("change")
+        fake = wrapper(self.temp, """
+            "$REAL" "$@" || exit $?
+            [ "$1" = archive ] && sed -i 's/greets them by name/greets them by nickname/' openspec/specs/core/spec.md
+            exit 0""")
+        code, out = p.archive("c", head, openspec=fake)
+        self.assertEqual(code, 4, out)
+        self.assertIn("DIFF  core/C1 differs from its accepted delta block", out)
+        self.assertIn("the developer reviews `git diff`", out)
+        self.assertEqual(git(p.root, "rev-parse", "HEAD"), head, "the helper committed")
+
+    def test_new_capability_without_the_deltas_purpose_needs_review(self):
+        p = self.project()
+        add_change(p.root, "c", {"thing": NEW_THING.format(rid="T1")})
+        head = p.commit("change")
+        fake = wrapper(self.temp, """
+            "$REAL" "$@" || exit $?
+            [ "$1" = archive ] && sed -i 's/exists so the fixture/exists so that the fixture/' openspec/specs/thing/spec.md
+            exit 0""")
+        code, out = p.archive("c", head, openspec=fake)
+        self.assertEqual(code, 4, out)
+        self.assertIn("the new capability thing does not carry the delta's Purpose", out)
+
+    def test_removed_requirement_left_in_the_baseline_needs_review(self):
+        p = self.project()
+        add_change(p.root, "c", {"core": REMOVE_C2})
+        head = p.commit("change")
+        fake = wrapper(self.temp, """
+            "$REAL" "$@" || exit $?
+            [ "$1" = archive ] && git show HEAD:openspec/specs/core/spec.md > openspec/specs/core/spec.md
+            exit 0""")
+        code, out = p.archive("c", head, openspec=fake)
+        self.assertEqual(code, 4, out)
+        self.assertIn("core/C2 was removed by the delta but is still in the baseline", out)
 
     def test_unrepairable_link_fails(self):
         p = self.project()

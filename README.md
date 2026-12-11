@@ -53,14 +53,14 @@ python3 path/to/skills/casd-accept/scripts/casd-archive <change> --reviewed <rev
   - a new capability has no Purpose;
   - a task is unchecked or the tree is not clean;
   - validation or one of the project's gates fails.
-- **After archiving**, it repairs links that the move broke and verifies the result. It leaves the result uncommitted for your review. If a check fails at this stage (exit 3), the result stays in the working tree for inspection.
+- **After archiving**, it repairs links that the move broke and verifies the result. Then it compares the new baseline with the accepted deltas. If they match, whitespace aside, the result contains nothing you have not already accepted, so your acceptance of the change covers committing it (exit 0). If they differ, it lists each difference and you review the diff before it is committed (exit 4). If a check fails at this stage (exit 3), the result stays in the working tree for inspection. The helper never commits.
 
 The script's header lists every check.
 
 Project settings go in `openspec/casd.toml`:
 
 ```toml
-kit_version = "0.3.0"
+kit_version = "0.4.0"
 retired_ids = ["R7"]                # optional: IDs retired before adopting CASD
 [archive]
 gates = ["scripts/check.sh"]        # optional: commands run from the project root

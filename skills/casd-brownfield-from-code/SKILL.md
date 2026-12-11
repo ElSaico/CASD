@@ -2,7 +2,7 @@
 name: casd-brownfield-from-code
 description: Start CASD adoption of an existing project that has working code but no written specification. Use when the developer authorizes adoption and the only record of intended behavior is the code, its tests, its documentation and what users see.
 metadata:
-  kit-version: "0.3.0"
+  kit-version: "0.4.0"
 ---
 
 # Adopt an existing project: from code without a written specification

@@ -2,7 +2,7 @@
 name: casd-greenfield-from-brief
 description: Start a new CASD project from a written brief, such as a product description, a client request, a pitch or a requirements email. Use when the developer hands over a document describing what to build and no code exists yet.
 metadata:
-  kit-version: "0.3.0"
+  kit-version: "0.4.0"
 ---
 
 # Start a new project: from a written brief

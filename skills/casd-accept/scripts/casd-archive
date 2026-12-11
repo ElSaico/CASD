@@ -22,12 +22,21 @@ that the move broke, fails on any link it broke and could not repair, checks
 that requirements the change did not touch changed only in whitespace,
 revalidates, and repeats the validation and link check on a fresh copy of the
 files Git would commit. A failure here exits 3 and leaves the result in the
-working tree for inspection. The helper never commits or pushes.
+working tree for inspection.
+
+Last, it compares the new baseline with the accepted deltas: every added or
+modified requirement must read as its delta block, whitespace aside; every
+removed one must be gone; every renamed one must carry its new name; and a new
+capability's Purpose must be the delta's. If all of this holds, the result
+contains nothing the developer has not already accepted, apart from the link
+repairs it lists, and the helper says so (exit 0). Otherwise it lists each
+difference and exits 4: the developer reviews the uncommitted diff before it
+is committed. The helper never commits or pushes.
 
 OpenSpec comes from $OPENSPEC or PATH. Project settings live in
 openspec/casd.toml:
 
-    kit_version = "0.3.0"
+    kit_version = "0.4.0"
     retired_ids = ["R7"]          # optional: IDs retired before adoption
     [archive]
     gates = ["scripts/check.sh"]  # optional: commands run from the project root
@@ -50,10 +59,15 @@ HERE = Path(__file__).resolve().parent  # casd-accept/scripts, wherever the skil
 REQUIREMENT = re.compile(r"^### Requirement:[ \t]*(.+?)[ \t]*#*[ \t]*$")
 SECTION = re.compile(r"^## ")
 LINK = re.compile(r"\]\(([^)\s]+)\)")
+RENAME = re.compile(r"^\s*-?\s*(FROM|TO):\s*`?\s*###\s*Requirement:\s*(.+?)\s*`?\s*$", re.I)
 
 
 class Blocked(Exception):
     pass
+
+
+class Differs(Exception):
+    """The archived baseline differs from the accepted deltas: the developer reviews it."""
 
 
 def say(kind, message):
@@ -113,6 +127,34 @@ def section_names(text, section):
 
 def squash(text):
     return " ".join(text.split())
+
+
+def section_text(text, heading):
+    """The body of one "## <heading>" section, or None."""
+    lines, inside = [], False
+    for line in text.splitlines():
+        if SECTION.match(line):
+            if inside:
+                break
+            inside = line.strip().lower() == f"## {heading.lower()}"
+        elif inside:
+            lines.append(line)
+    return "\n".join(lines) if inside else None
+
+
+def renames(text):
+    """(from, to) pairs under a delta's "## RENAMED Requirements" heading."""
+    pairs, inside, pending = [], False, None
+    for line in text.splitlines():
+        if SECTION.match(line):
+            inside = line.strip().lower() == "## renamed requirements"
+        elif inside and (match := RENAME.match(line)):
+            if match.group(1).upper() == "FROM":
+                pending = match.group(2)
+            elif pending is not None:
+                pairs.append((pending, match.group(2)))
+                pending = None
+    return pairs
 
 
 def file_at(root, revision, path):
@@ -336,6 +378,36 @@ def post_archive(cli, root, change, keys, broken_before):
         if bad:
             raise Blocked("fresh copy has broken links: " + "; ".join(f"{p}: {t}" for p, t in sorted(bad)))
     say("ok", "a fresh copy of the files Git would commit validates and its links resolve")
+    return archived
+
+
+def differences_from_deltas(root, archived):
+    """Where the new baseline does not read as the accepted deltas say."""
+    found = []
+    for delta_path in sorted(archived.glob("specs/*/spec.md")):
+        capability = delta_path.parent.name
+        delta = delta_path.read_text()
+        spec = root / "openspec/specs" / capability / "spec.md"
+        now = blocks(spec.read_text()) if spec.exists() else {}
+        wanted = blocks(delta)
+        for name in sorted(section_names(delta, "ADDED") | section_names(delta, "MODIFIED")):
+            if name not in now:
+                found.append(f"{capability}/{name} is missing from the baseline")
+            elif squash(now[name]) != squash(wanted[name]):
+                found.append(f"{capability}/{name} differs from its accepted delta block")
+        for name in sorted(section_names(delta, "REMOVED")):
+            if name in now:
+                found.append(f"{capability}/{name} was removed by the delta but is still in the baseline")
+        for old, new in renames(delta):
+            if new not in now or (old != new and old in now):
+                found.append(f"{capability}/{old} was not renamed to {new}")
+        if file_at(root, "HEAD", f"openspec/specs/{capability}/spec.md") is None:
+            purpose, accepted = section_text(spec.read_text(), "Purpose") if spec.exists() else None, section_text(delta, "Purpose")
+            if purpose is None or squash(purpose) != squash(accepted or ""):
+                found.append(f"the new capability {capability} does not carry the delta's Purpose")
+    if found:
+        raise Differs("; ".join(found))
+    say("ok", "the new baseline reads exactly as the accepted deltas, whitespace aside")
 
 
 def main():
@@ -357,12 +429,18 @@ def main():
         return 1
     try:
         run([cli, "archive", args.change, "--yes"], root)
-        post_archive(cli, root, args.change, keys, broken_before)
+        archived = post_archive(cli, root, args.change, keys, broken_before)
+        differences_from_deltas(root, archived)
     except Blocked as err:
         say("FAIL", str(err))
         say("", "the archive result is uncommitted; inspect it, or undo with: git checkout -- . && git clean -fd openspec")
         return 3
-    say("done", "review the uncommitted result with `git status` and `git diff`, then commit it yourself")
+    except Differs as err:
+        say("DIFF", str(err))
+        say("", "the result is uncommitted: the developer reviews `git diff` before it is committed")
+        return 4
+    say("done", "nothing differs from what the developer accepted, apart from the link repairs listed; "
+                "commit the uncommitted result under that acceptance")
     return 0
 
 
