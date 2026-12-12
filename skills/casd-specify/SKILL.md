@@ -2,7 +2,7 @@
 name: casd-specify
 description: Write a CASD change's deltas, design and tasks, and obtain the developer's written approval of its scope. Use after casd-depth, and again whenever scope, behavior or acceptance criteria change materially.
 metadata:
-  kit-version: "0.4.1"
+  kit-version: "0.4.2"
 ---
 
 # Specify and get authorization
@@ -17,21 +17,24 @@ metadata:
    - A new capability's delta starts with the `## Purpose` drafted in `casd-frame`.
 2. **Design** in `design.md`: the decisions and their alternatives, choosing the least complex design that meets the behavior. For a public interface, describe inputs, errors and compatibility. Add the **Security** section when a trust boundary is involved (template below).
 3. **Tasks** in `tasks.md`, the change's only task list:
+   - The first task is the developer's approval of the scope, and it blocks every other task.
    - Vertical slices, each small enough for one fresh session and checkable on its own.
    - Each task names its owner (agent or developer), its explicit blockers and its observable check.
    - Developer-only steps (accounts, purchases, provider settings, production authorization) are tasks owned by the developer.
 4. **Validate** strictly, and fix what it reports.
 5. **Commit** the change, then ask the developer to review it at that revision. Present the success condition, the deltas, the open questions and, if present, the security note's residual risks.
-6. **Record the approval** in `proposal.md` (template below). Implementation may start only now.
+6. **Record the approval** in `tasks.md`, under the approval task (template below), and commit it. Implementation may start only now.
+
+   The record goes in `tasks.md`, never in `proposal.md`, `design.md` or a delta. The archive helper blocks when those differ from the approved revision, so writing the approval into them would block the change it approves.
 
 If scope, behavior or acceptance criteria change later, update the files, commit, and repeat steps 5 and 6.
 
 ## Templates
 
 ```markdown
-## Approval · <date>
+- [x] 0.1 Approve the scope in writing.
 
-The developer approved <scope: requirement IDs, design, tasks> in <where: the working conversation, a review comment, …>, after reviewing revision `<commit>`. <One-sentence summary of the decision and any condition attached to it.>
+  **Approval · <date>.** The developer approved <scope: requirement IDs, design, tasks> in <where: the working conversation, a review comment, …>, after reviewing revision `<commit>`. <One-sentence summary of the decision and any condition attached to it.>
 ```
 
 ```markdown

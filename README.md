@@ -44,7 +44,7 @@ From the project root, on a clean tree:
 python3 path/to/skills/casd-accept/scripts/casd-archive <change> --reviewed <revision>
 ```
 
-`<revision>` is the Git revision named in the developer's latest recorded approval of the change.
+`<revision>` is the Git revision named in the developer's latest recorded approval of the change. Approvals are recorded in the change's `tasks.md`, which the helper does not compare with the approved revision, so recording one never blocks the archive.
 
 - **Before archiving**, the helper checks the change. If anything is wrong, it blocks and changes nothing (exit 1). It blocks when:
   - the approved inputs were edited after the approval;
@@ -60,7 +60,7 @@ The script's header lists every check.
 Project settings go in `openspec/casd.toml`:
 
 ```toml
-kit_version = "0.4.1"
+kit_version = "0.4.2"
 retired_ids = ["R7"]                # optional: IDs retired before adopting CASD
 [archive]
 gates = ["scripts/check.sh"]        # optional: commands run from the project root, before the archive and on its result

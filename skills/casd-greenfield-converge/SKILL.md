@@ -2,7 +2,7 @@
 name: casd-greenfield-converge
 description: Finish CASD adoption of a new project, turning the intake from one or more casd-greenfield-from-* entry skills into a capability map, a glossary where terms matter and a first change that creates the initial capabilities. Use when an intake record exists in openspec/adoption/intake.md and its open questions that block the first capabilities are answered.
 metadata:
-  kit-version: "0.4.1"
+  kit-version: "0.4.2"
 ---
 
 # Start a new project: convergence

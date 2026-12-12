@@ -2,7 +2,7 @@
 name: casd-brownfield-converge
 description: Finish CASD adoption of an existing project, turning a draft adoption mapping into reviewed baseline specs, proposed changes and a verified handoff. Use after one or more casd-brownfield-from-* entry skills have produced a draft mapping at a frozen revision.
 metadata:
-  kit-version: "0.4.1"
+  kit-version: "0.4.2"
 ---
 
 # Adopt an existing project: convergence

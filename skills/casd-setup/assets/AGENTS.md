@@ -9,13 +9,13 @@ This project follows CASD, at the kit version recorded in `openspec/casd.toml`. 
 - **Hold state and the next eligible work:** the `context` in `openspec/config.yaml`. Work only on modules that are not on hold.
 - **Accepted behavior:** `openspec/specs/<capability>/spec.md`. It changes only through an archive (see _Archive_), never by direct edits.
 - **An active change:** `openspec/changes/<change>/`, with `proposal.md`, `design.md`, one delta per affected capability under `specs/`, and `tasks.md`.
-- **Implementation work:** the change's `tasks.md` is the only task list. It holds task IDs, owners, blockers, checks, completion and evidence. Do not create a second plan or ticket file.
+- **Implementation work:** the change's `tasks.md` is the only task list. It holds task IDs, owners, blockers, checks, completion and evidence, and the developer's approvals and acceptance. Do not create a second plan or ticket file.
 - **Decisions and evidence:** short sections in the change's own files, or a linked record when detail warrants it.
 
 ### Authority
 
 - The developer owns product intent. Implementation starts only after the developer has approved the change's scope in writing.
-- A written confirmation in the working conversation is enough. Record a summary of it: what was approved, by whom, when, where, and the Git revision the developer reviewed. The exact words are not needed.
+- A written confirmation in the working conversation is enough. Record a summary of it in the change's `tasks.md`: what was approved, by whom, when, where, and the Git revision the developer reviewed. The exact words are not needed. Never record it in the proposal, design or deltas: the archive helper blocks when they differ from the approved revision.
 - Take the change back to the developer when its scope, behavior or acceptance criteria change materially, and record the new approval the same way.
 - Production operations, spending, access to secrets, external services, creating accounts and publishing anything need the developer's explicit authorization each time. An approval in one context does not extend to another.
 
