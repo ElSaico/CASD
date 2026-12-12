@@ -7,7 +7,7 @@ This project follows CASD, at the kit version recorded in `openspec/casd.toml`. 
 ### Where things live
 
 - **Hold state and the next eligible work:** the `context` in `openspec/config.yaml`. Work only on modules that are not on hold.
-- **Accepted behavior:** `openspec/specs/<capability>/spec.md`. It changes only through an archive (see *Archive*), never by direct edits.
+- **Accepted behavior:** `openspec/specs/<capability>/spec.md`. It changes only through an archive (see _Archive_), never by direct edits.
 - **An active change:** `openspec/changes/<change>/`, with `proposal.md`, `design.md`, one delta per affected capability under `specs/`, and `tasks.md`.
 - **Implementation work:** the change's `tasks.md` is the only task list. It holds task IDs, owners, blockers, checks, completion and evidence. Do not create a second plan or ticket file.
 - **Decisions and evidence:** short sections in the change's own files, or a linked record when detail warrants it.
@@ -63,31 +63,31 @@ python3 <casd-accept skill folder>/scripts/casd-archive <change> --reviewed <rev
 
 ### Skills
 
-| Step | Skill |
-|---|---|
-| Frame the outcome | `casd-frame` |
-| Choose the review depth | `casd-depth` |
-| Specify and get authorization | `casd-specify` |
-| Apply and verify one slice | `casd-apply` |
-| Accept and archive | `casd-accept` |
-| Install or update CASD in this project | `casd-setup` |
+| Step                                   | Skill          |
+| -------------------------------------- | -------------- |
+| Frame the outcome                      | `casd-frame`   |
+| Choose the review depth                | `casd-depth`   |
+| Specify and get authorization          | `casd-specify` |
+| Apply and verify one slice             | `casd-apply`   |
+| Accept and archive                     | `casd-accept`  |
+| Install or update CASD in this project | `casd-setup`   |
 
 Adopting CASD starts with the skill for the project's starting point. Each one ends in its convergence step.
 
-| Starting point | Skill |
-|---|---|
-| Existing project with written specifications | `casd-brownfield-from-specs` |
-| Existing project with a story or ticket backlog | `casd-brownfield-from-backlog` |
-| Existing project with code but no written specification | `casd-brownfield-from-code` |
-| Existing project: convergence | `casd-brownfield-converge` |
-| New project from a vague idea | `casd-greenfield-from-idea` |
-| New project from a written brief | `casd-greenfield-from-brief` |
-| New project from a research question | `casd-greenfield-from-research` |
-| New project from a throwaway prototype | `casd-greenfield-from-prototype` |
-| New project from an external body of rules or standards | `casd-greenfield-from-rules` |
-| New project from a visual design | `casd-greenfield-from-design` |
-| New project: convergence | `casd-greenfield-converge` |
+| Starting point                                          | Skill                            |
+| ------------------------------------------------------- | -------------------------------- |
+| Existing project with written specifications            | `casd-brownfield-from-specs`     |
+| Existing project with a story or ticket backlog         | `casd-brownfield-from-backlog`   |
+| Existing project with code but no written specification | `casd-brownfield-from-code`      |
+| Existing project: convergence                           | `casd-brownfield-converge`       |
+| New project from a vague idea                           | `casd-greenfield-from-idea`      |
+| New project from a written brief                        | `casd-greenfield-from-brief`     |
+| New project from a research question                    | `casd-greenfield-from-research`  |
+| New project from a throwaway prototype                  | `casd-greenfield-from-prototype` |
+| New project from an external body of rules or standards | `casd-greenfield-from-rules`     |
+| New project from a visual design                        | `casd-greenfield-from-design`    |
+| New project: convergence                                | `casd-greenfield-converge`       |
 
-Skills marked *provisional* in their header have not yet carried a real project through adoption and one archived change. Record any gap you hit in the adoption record.
+Skills marked _provisional_ in their header have not yet carried a real project through adoption and one archived change. Record any gap you hit in the adoption record.
 
 <!-- End of CASD rules. -->

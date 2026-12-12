@@ -42,6 +42,14 @@ The system SHALL greet the user.
 """
 
 
+def compact(line):
+    """A template line as an unformatted project would hold it: tables unpadded, *emphasis*."""
+    if line.startswith("|"):
+        return "|" + "|".join(" " + cell.strip() + " " if cell.strip(" -") else "---"
+                              for cell in line.strip("|").split("|")) + "|"
+    return re.sub(r"(?<!\w)_([^_]+)_(?!\w)", r"*\1*", line)
+
+
 def git(root, *args):
     return subprocess.run(["git", *args], cwd=root, check=True, capture_output=True, text=True).stdout.strip()
 
@@ -186,6 +194,42 @@ class Installer(unittest.TestCase):
         p.commit("install")
         self.assertEqual(p.install()[0], 0)
         self.assertTrue(p.clean(), git(p.root, "diff"))
+
+    def test_update_keeps_the_projects_formatting_of_an_unchanged_section(self):
+        # An update once rewrote a project's Prettier-padded tables and _emphasis_
+        # in AGENTS.md as the compact template, failing the project's lint.
+        assets = KIT / "skills/casd-setup/assets"
+        reformatted = "\n".join(compact(line) for line in (assets / "AGENTS.md").read_text().splitlines())
+        infra = (assets / "AGENTS-infrastructure.md").read_text().replace("\n- ", "\n-   ")
+        agents = f"# Agents\n\n{reformatted}\n\n{infra}"
+        p = self.project({"AGENTS.md": agents})
+        code, out = p.install()
+        self.assertEqual(code, 0, out)
+        self.assertEqual(p.read("AGENTS.md"), agents)
+        self.assertIn("CASD section unchanged in AGENTS.md, with the infrastructure block", out)
+        self.assertNotIn("run its formatter", out)
+
+    def test_changed_section_asks_for_the_projects_formatter(self):
+        p = self.project({"AGENTS.md": f"# Agents\n\n{SECTION_START} old -->\nOld CASD text.\n{SECTION_END}\n"})
+        code, out = p.install()
+        self.assertEqual(code, 0, out)
+        self.assertIn("TODO  AGENTS.md changed: if the project formats Markdown, run its formatter", out)
+
+    def test_agents_template_is_in_prettier_style(self):
+        # Prettier is the most common Markdown formatter: a template in its default
+        # style installs into a Prettier-checked project without a lint failure.
+        for name in ("AGENTS.md", "AGENTS-infrastructure.md"):
+            lines = (KIT / "skills/casd-setup/assets" / name).read_text().splitlines()
+            tables, current = [], []
+            for line in lines + [""]:
+                if line.startswith("|"):
+                    current.append(line)
+                elif current:
+                    tables.append(current)
+                    current = []
+            for table in tables:
+                self.assertEqual(len({len(row) for row in table}), 1, f"{name}: unpadded table {table[0]}")
+            self.assertNotRegex("\n".join(lines), r"(?<![*\w])\*[^*\s][^*]*\*(?!\*)", f"{name}: *emphasis* instead of _emphasis_")
 
     def test_infrastructure_block_follows_the_section_and_is_kept_on_update(self):
         p = self.project({"AGENTS.md": "# Agents\n"})

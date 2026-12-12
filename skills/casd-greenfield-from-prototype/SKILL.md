@@ -2,7 +2,7 @@
 name: casd-greenfield-from-prototype
 description: Start a new CASD project from a throwaway prototype, either one that already exists or one built to answer a design question. Use when the developer wants to try something before committing to what the project should do, or brings a prototype that shaped their thinking.
 metadata:
-  kit-version: "0.4.0"
+  kit-version: "0.4.1"
 ---
 
 # Start a new project: from a throwaway prototype

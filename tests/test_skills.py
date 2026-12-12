@@ -60,10 +60,10 @@ class Skills(unittest.TestCase):
     def test_rules_point_to_every_skill_and_nothing_else(self):
         rules = RULES.read_text()
         section = rules[rules.index("### Skills"):]
-        pointed = set(re.findall(r"\| `(casd-[a-z-]+)` \|", section))
+        pointed = set(re.findall(r"\| `(casd-[a-z-]+)` +\|", section))
         self.assertEqual(pointed, {p.name for p in folders()})
         for name in LIFECYCLE:
-            self.assertIn(f"| `{name}` |", section)
+            self.assertRegex(section, rf"\| `{name}` +\|")
 
     def test_installer_knows_every_project_skill(self):
         source = (SKILLS / "casd-setup/scripts/install").read_text()

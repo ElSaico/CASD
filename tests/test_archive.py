@@ -297,6 +297,7 @@ class ArchiveHelper(unittest.TestCase):
         code, out = p.archive("c", p.commit("change"))
         self.assertEqual(code, 0, out)
         self.assertIn("project gate passed: true", out)
+        self.assertIn("project gate passed after the archive: true", out)
 
     # --- blocks before the archive ---------------------------------------
 
@@ -435,6 +436,46 @@ class ArchiveHelper(unittest.TestCase):
         code, out = p.archive("c", p.commit("change"))
         self.assertEqual(code, 3, out)
         self.assertIn("links broken by the archive", out)
+
+    def test_link_repair_that_breaks_a_gate_fails(self):
+        # A repaired link once widened a Markdown table cell, so the result failed
+        # the project's formatter although the helper said done.
+        p = self.project('[archive]\ngates = ["python3 scripts/tables.py"]\n')
+        write(p.root / "scripts/tables.py", TABLE_GATE)
+        write(p.root / "docs/status.md", """\
+            | Change | Proposal                                          |
+            | ------ | ------------------------------------------------- |
+            | c      | [proposal](../openspec/changes/c/proposal.md#why) |
+            """)
+        add_change(p.root, "c", {"core": MODIFY_C1})
+        code, out = p.archive("c", p.commit("change"))
+        self.assertEqual(code, 3, out)
+        self.assertIn("project gate passed: python3 scripts/tables.py", out)
+        self.assertIn("fix   docs/status.md", out)
+        self.assertIn("project gate failed after the archive (1): python3 scripts/tables.py", out)
+        self.assertNotIn("done", out)
+
+    def test_gate_that_changes_the_archive_result_fails(self):
+        gate = "sh -c 'test ! -d openspec/changes/archive || echo formatted >> docs/note.md'"
+        p = self.project(f'[archive]\ngates = ["{gate}"]\n')
+        add_change(p.root, "c", {"core": MODIFY_C1})
+        code, out = p.archive("c", p.commit("change"))
+        self.assertEqual(code, 3, out)
+        self.assertIn("a project gate modified the archive result", out)
+
+
+TABLE_GATE = """\
+import pathlib, sys
+
+# Stands in for a formatter check: every row of a Markdown table has one width.
+bad = []
+for path in pathlib.Path(".").rglob("*.md"):
+    rows = [line for line in path.read_text().splitlines() if line.startswith("|")]
+    if len({len(row) for row in rows}) > 1:
+        bad.append(str(path))
+print("unaligned tables: " + ", ".join(bad) if bad else "tables aligned")
+sys.exit(1 if bad else 0)
+"""
 
 
 if __name__ == "__main__":

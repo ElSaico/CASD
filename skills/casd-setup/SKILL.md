@@ -2,7 +2,7 @@
 name: casd-setup
 description: Install CASD in a project, update a project to this kit version, or start adopting CASD from a project's starting point. Use when the developer asks to set up, install, update or adopt CASD, or wants to start a new project or bring an existing one under CASD.
 metadata:
-  kit-version: "0.4.0"
+  kit-version: "0.4.1"
 ---
 
 # Set up CASD
@@ -37,7 +37,7 @@ A new project's concept can grow before any repository exists.
    - whether the project operates servers or other infrastructure, which adds the infrastructure guardrails;
    - the hold state: which modules are on hold, who decided it and when, or "No hold.";
    - the next eligible work, or "none until the developer decides". During adoption, this is the adoption itself;
-   - the gates: the commands that must pass before an archive. Propose the project's existing check commands from its scripts, CI and documentation, and let the developer choose;
+   - the gates: the commands that must pass before an archive and again on its result. Propose the project's existing check commands from its scripts, CI and documentation, and let the developer choose;
    - IDs the project retired before adopting CASD, if its sources record any. An adoption skill may add more later.
 4. **Run the installer** against the project root:
 
@@ -50,6 +50,7 @@ A new project's concept can grow before any repository exists.
    - Fill each placeholder with the developer's answers. Put the gates and retired IDs into `openspec/casd.toml`.
    - If `openspec/config.yaml` already existed, merge in `assets/openspec-config.yaml` by hand. Keep the project's `schema` and its own context lines. Add the template's `context` lines, `rules` and `operations`, and keep every `guidance` entry a list of strings, since OpenSpec ignores a plain string.
    - In an update, compare the existing file with the template and carry over any change.
+   - If it reports that `AGENTS.md` changed and the project formats Markdown, run the project's formatter on `AGENTS.md`, so the update passes the project's lint gate.
 6. **Check that OpenSpec reads it.** In the project:
    - Create a throwaway change with `openspec new change casd-probe`.
    - Run `openspec instructions proposal --change casd-probe` and `openspec instructions apply --change casd-probe`, and confirm the hold state and the archive guidance appear, with no warning.

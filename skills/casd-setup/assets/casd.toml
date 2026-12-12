@@ -6,5 +6,6 @@ kit_version = "<the VERSION of the kit you installed>"
 retired_ids = []
 
 [archive]
-# Commands run from the project root before an archive; any failure blocks it.
+# Commands run from the project root before an archive, and again on its result;
+# any failure stops it.
 gates = []

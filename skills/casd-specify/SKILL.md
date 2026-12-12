@@ -2,7 +2,7 @@
 name: casd-specify
 description: Write a CASD change's deltas, design and tasks, and obtain the developer's written approval of its scope. Use after casd-depth, and again whenever scope, behavior or acceptance criteria change materially.
 metadata:
-  kit-version: "0.4.0"
+  kit-version: "0.4.1"
 ---
 
 # Specify and get authorization

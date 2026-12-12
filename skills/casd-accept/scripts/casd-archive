@@ -20,8 +20,11 @@ The archive runs as `openspec archive <change> --yes`, with no bypass options.
 Afterwards the helper repairs relative links anywhere in the project's Markdown
 that the move broke, fails on any link it broke and could not repair, checks
 that requirements the change did not touch changed only in whitespace,
-revalidates, and repeats the validation and link check on a fresh copy of the
-files Git would commit. A failure here exits 3 and leaves the result in the
+revalidates, repeats the validation and link check on a fresh copy of the
+files Git would commit, and runs the project gates again on the result, since
+the archive and the link repairs rewrote files they had passed (a longer link
+can widen a formatted table, for one); a gate that fails or changes the result
+fails the archive. A failure here exits 3 and leaves the result in the
 working tree for inspection.
 
 Last, it compares the new baseline with the accepted deltas: every added or
@@ -36,10 +39,11 @@ is committed. The helper never commits or pushes.
 OpenSpec comes from $OPENSPEC or PATH. Project settings live in
 openspec/casd.toml:
 
-    kit_version = "0.4.0"
+    kit_version = "0.4.1"
     retired_ids = ["R7"]          # optional: IDs retired before adoption
     [archive]
-    gates = ["scripts/check.sh"]  # optional: commands run from the project root
+    gates = ["scripts/check.sh"]  # optional: commands run from the project root,
+                                  # before the archive and again on its result
 """
 
 import argparse
@@ -275,14 +279,18 @@ def pre_archive(cli, root, change, reviewed, config):
     run([cli, "validate", change, "--type", "change", "--strict"], root)
     say("ok", "strict validation of the change passed")
 
-    for gate in config.get("archive", {}).get("gates", []):
-        result = subprocess.run(shlex.split(gate), cwd=root)
-        if result.returncode:
-            raise Blocked(f"project gate failed ({result.returncode}): {gate}")
-        say("ok", f"project gate passed: {gate}")
+    run_gates(root, config, "")
     if git(root, "status", "--porcelain"):
         raise Blocked("a project gate modified the working tree")
     return keys
+
+
+def run_gates(root, config, when):
+    for gate in config.get("archive", {}).get("gates", []):
+        result = subprocess.run(shlex.split(gate), cwd=root)
+        if result.returncode:
+            raise Blocked(f"project gate failed{when} ({result.returncode}): {gate}")
+        say("ok", f"project gate passed{when}: {gate}")
 
 
 # --- Post-archive checks ------------------------------------------------------
@@ -323,7 +331,15 @@ def repair_links(path, authored_dir, old_root, archived):
     return fixed
 
 
-def post_archive(cli, root, change, keys, broken_before):
+def worktree_tree(root, temp):
+    """The tree Git would commit from the working tree, as `git add -A` sees it."""
+    env = dict(os.environ, GIT_INDEX_FILE=str(Path(temp, "index")))
+    run(["git", "read-tree", "HEAD"], root, env=env)
+    run(["git", "add", "-A"], root, env=env)
+    return run(["git", "write-tree"], root, env=env).stdout.strip()
+
+
+def post_archive(cli, root, change, keys, broken_before, config):
     archive_root = root / "openspec/changes/archive"
     matches = [p for p in archive_root.iterdir() if p.is_dir() and re.fullmatch(rf"\d{{4}}-\d{{2}}-\d{{2}}-{re.escape(change)}", p.name)]
     if len(matches) != 1:
@@ -363,11 +379,7 @@ def post_archive(cli, root, change, keys, broken_before):
     say("ok", "strict validation and archived validation passed")
 
     with tempfile.TemporaryDirectory() as temp:
-        index = Path(temp, "index")
-        env = dict(os.environ, GIT_INDEX_FILE=str(index))
-        run(["git", "read-tree", "HEAD"], root, env=env)
-        run(["git", "add", "-A"], root, env=env)
-        tree = run(["git", "write-tree"], root, env=env).stdout.strip()
+        tree = worktree_tree(root, temp)
         tarball, copy = Path(temp, "tree.tar"), Path(temp, "copy")
         run(["git", "archive", "--output", str(tarball), tree], root)
         with tarfile.open(tarball) as tar:
@@ -378,6 +390,14 @@ def post_archive(cli, root, change, keys, broken_before):
         if bad:
             raise Blocked("fresh copy has broken links: " + "; ".join(f"{p}: {t}" for p, t in sorted(bad)))
     say("ok", "a fresh copy of the files Git would commit validates and its links resolve")
+
+    # The archive and the link repairs rewrote files the gates already passed, and
+    # a longer link can, say, widen a formatted table: the gates judge the result.
+    if config.get("archive", {}).get("gates"):
+        with tempfile.TemporaryDirectory() as temp:
+            run_gates(root, config, " after the archive")
+            if worktree_tree(root, temp) != tree:
+                raise Blocked("a project gate modified the archive result")
     return archived
 
 
@@ -429,7 +449,7 @@ def main():
         return 1
     try:
         run([cli, "archive", args.change, "--yes"], root)
-        archived = post_archive(cli, root, args.change, keys, broken_before)
+        archived = post_archive(cli, root, args.change, keys, broken_before, config)
         differences_from_deltas(root, archived)
     except Blocked as err:
         say("FAIL", str(err))

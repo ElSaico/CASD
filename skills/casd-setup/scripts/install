@@ -8,7 +8,9 @@ is copied into the project. Run this against the root of the project's Git
 repository, on a clean tree. It:
   - adds the CASD section to AGENTS.md, or replaces it between its markers,
     and does the same for the infrastructure block when --infrastructure is
-    given or the block is already there;
+    given or the block is already there; a block that differs from the
+    template only in Markdown formatting (table padding, emphasis markers,
+    spacing) is kept as the project formatted it;
   - creates openspec/config.yaml from the template if the project has none;
     an existing file is never rewritten, and is reported for a manual merge;
   - creates openspec/casd.toml if missing, and sets its kit_version to this
@@ -67,17 +69,41 @@ def span(lines, markers, name):
     return starts[0], ends[0] + 1
 
 
+def normalized(lines):
+    """Markdown lines with formatting a formatter may change taken out: table padding
+    and separator width, emphasis markers, runs of spaces and blank lines."""
+    out = []
+    for line in lines:
+        line = " ".join(line.replace("_", "*").split())
+        if line.startswith("|"):
+            cells = [cell.strip() for cell in line.strip("|").split("|")]
+            line = "|".join("---" if re.fullmatch(r":?-+:?", cell) else cell for cell in cells)
+        if line or (out and out[-1]):
+            out.append(line)
+    return out
+
+
+def keep_format(new, old):
+    """The project's own copy of a block when it says what the template says, so an
+    update does not undo the project's Markdown formatter; otherwise the template."""
+    return old if old is not None and normalized(old) == normalized(new) else new
+
+
 def plan_agents(project, infrastructure):
-    """The new AGENTS.md text and a report line; blocks on bad markers before anything is written."""
+    """The new AGENTS.md text and report lines; blocks on bad markers before anything is written."""
     path = project / "AGENTS.md"
-    lines = path.read_text().splitlines() if path.exists() else []
+    before = path.read_text() if path.exists() else None
+    lines = before.splitlines() if path.exists() else []
     section = (RULES / "AGENTS.md").read_text().splitlines()
     infra = (RULES / "AGENTS-infrastructure.md").read_text().splitlines()
     where = span(lines, SECTION, "CASD")
+    if where:
+        section = keep_format(section, lines[where[0]:where[1]])
     existing_infra = span(lines, INFRA, "infrastructure")
     if existing_infra:  # taken out here and put back, updated, below the CASD section
         infrastructure = True
         start = existing_infra[0]
+        infra = keep_format(infra, lines[start:existing_infra[1]])
         del lines[start:existing_infra[1]]
         if start > 0 and lines[start - 1] == "" and (start == len(lines) or lines[start] == ""):
             del lines[start - 1]
@@ -95,9 +121,14 @@ def plan_agents(project, infrastructure):
         if end < len(lines) and lines[end] != "":
             block_lines.append("")
         lines[end:end] = block_lines
+    text = "\n".join(lines) + "\n"
     action = "updated in" if where else ("added to" if path.exists() else "created in")
-    message = f"CASD section {action} AGENTS.md" + (", with the infrastructure block" if infrastructure else "")
-    return "\n".join(lines) + "\n", message
+    if text == before:
+        action = "unchanged in"
+    messages = [("ok", f"CASD section {action} AGENTS.md" + (", with the infrastructure block" if infrastructure else ""))]
+    if before is not None and text != before:
+        messages.append(("TODO", "AGENTS.md changed: if the project formats Markdown, run its formatter on AGENTS.md"))
+    return text, messages
 
 
 def skill_version(folder):
@@ -173,11 +204,12 @@ def main():
             block(f"the project has kit {old}, newer than this skill's {version}; install a newer casd-setup instead")
         say("ok", f"updating the kit from {old} to {version}")
 
-    agents, message = plan_agents(project, args.infrastructure)
+    agents, messages = plan_agents(project, args.infrastructure)
     check_openspec()
     check_skills(version)
     (project / "AGENTS.md").write_text(agents)
-    say("ok", message)
+    for status, message in messages:
+        say(status, message)
     install_config(project)
     install_toml(project, version)
 

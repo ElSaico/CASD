@@ -34,7 +34,7 @@ python3 path/to/skills/casd-setup/scripts/install path/to/project [--infrastruct
 
 It adds the CASD section to the project's `AGENTS.md`, or replaces it between its markers, plus the infrastructure guardrails with `--infrastructure`, for projects that operate servers or other infrastructure. It creates `openspec/config.yaml` and `openspec/casd.toml` from the templates and records the kit version. It warns if the other CASD skills are not installed beside `casd-setup` or come from another version. It never rewrites an existing `openspec/config.yaml` and never commits; it ends by listing what is left to fill in or merge.
 
-To update, update the skills, then ask the agent to set each project up again. The installer replaces the CASD section, keeps the project's own content, and refuses to lower the recorded kit version. Until a project is updated, the archive helper warns that its recorded version differs from the skills'.
+To update, update the skills, then ask the agent to set each project up again. The installer replaces the CASD section, keeps the project's own content, and refuses to lower the recorded kit version. When the section differs from the template only in Markdown formatting, such as table padding or emphasis markers, it keeps the project's formatting; when the text changes, it asks you to run the project's formatter on `AGENTS.md`. Until a project is updated, the archive helper warns that its recorded version differs from the skills'.
 
 ## Archiving a change
 
@@ -53,17 +53,17 @@ python3 path/to/skills/casd-accept/scripts/casd-archive <change> --reviewed <rev
   - a new capability has no Purpose;
   - a task is unchecked or the tree is not clean;
   - validation or one of the project's gates fails.
-- **After archiving**, it repairs links that the move broke and verifies the result. Then it compares the new baseline with the accepted deltas. If they match, whitespace aside, the result contains nothing you have not already accepted, so your acceptance of the change covers committing it (exit 0). If they differ, it lists each difference and you review the diff before it is committed (exit 4). If a check fails at this stage (exit 3), the result stays in the working tree for inspection. The helper never commits.
+- **After archiving**, it repairs links that the move broke and verifies the result, running the project's gates again on it: the archive and the link repairs rewrite files, and a longer link can, for example, widen a formatted table. Then it compares the new baseline with the accepted deltas. If they match, whitespace aside, the result contains nothing you have not already accepted, so your acceptance of the change covers committing it (exit 0). If they differ, it lists each difference and you review the diff before it is committed (exit 4). If a check fails at this stage (exit 3), the result stays in the working tree for inspection. The helper never commits.
 
 The script's header lists every check.
 
 Project settings go in `openspec/casd.toml`:
 
 ```toml
-kit_version = "0.4.0"
+kit_version = "0.4.1"
 retired_ids = ["R7"]                # optional: IDs retired before adopting CASD
 [archive]
-gates = ["scripts/check.sh"]        # optional: commands run from the project root
+gates = ["scripts/check.sh"]        # optional: commands run from the project root, before the archive and on its result
 ```
 
 ## Verifying a new OpenSpec version
