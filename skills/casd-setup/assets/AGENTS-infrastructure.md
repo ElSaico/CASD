@@ -2,7 +2,7 @@
 
 ### Infrastructure guardrails
 
-- Pin every dependency, image and tool to an exact version.
+- Pin every dependency, image and tool to an exact version. Linters are the exception: they only report and never change behavior, so they may follow their latest release, and a newer one can find real defects. When an upgrade reports new findings, fix them, or record why not, in the change that meets them.
 - Run the project's infrastructure gate before every commit that touches infrastructure.
 - Preview every production change with a check-and-diff run before applying it.
 - Ask the developer before any command that touches a real server, even a read-only one.

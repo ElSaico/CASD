@@ -2,7 +2,7 @@
 name: casd-accept
 description: Present a finished CASD change for the developer's acceptance, then archive it into the baseline. Use when every task in tasks.md is checked and its evidence recorded.
 metadata:
-  kit-version: "0.4.2"
+  kit-version: "0.4.3"
 ---
 
 # Accept and archive

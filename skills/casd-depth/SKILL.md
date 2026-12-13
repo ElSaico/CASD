@@ -2,7 +2,7 @@
 name: casd-depth
 description: Choose how much review a CASD change needs, after its outcome is framed. Use right after casd-frame, or when a change's risk or scope shifts during work.
 metadata:
-  kit-version: "0.4.2"
+  kit-version: "0.4.3"
 ---
 
 # Choose the review depth

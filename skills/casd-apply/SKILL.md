@@ -2,7 +2,7 @@
 name: casd-apply
 description: Implement and verify one eligible task of an approved CASD change. Use when a change has a recorded approval and tasks.md has an unchecked task whose blockers are resolved.
 metadata:
-  kit-version: "0.4.2"
+  kit-version: "0.4.3"
 ---
 
 # Apply and verify one slice

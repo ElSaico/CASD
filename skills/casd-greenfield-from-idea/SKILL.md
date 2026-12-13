@@ -2,7 +2,7 @@
 name: casd-greenfield-from-idea
 description: Start a new CASD project from a vague idea that the developer has not yet written down, and grow it into a concept over as many sessions as it needs. Use when the developer describes something they want to build in a sentence or two, and there is no brief, prototype or design yet.
 metadata:
-  kit-version: "0.4.2"
+  kit-version: "0.4.3"
 ---
 
 # Start a new project: from a vague idea

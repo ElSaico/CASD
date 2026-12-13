@@ -2,7 +2,7 @@
 name: casd-setup
 description: Install CASD in a project, update a project to this kit version, or start adopting CASD from a project's starting point. Use when the developer asks to set up, install, update or adopt CASD, or wants to start a new project or bring an existing one under CASD.
 metadata:
-  kit-version: "0.4.2"
+  kit-version: "0.4.3"
 ---
 
 # Set up CASD
