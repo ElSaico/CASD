@@ -88,6 +88,6 @@ Adopting CASD starts with the skill for the project's starting point. Each one e
 | New project from a visual design                        | `casd-greenfield-from-design`    |
 | New project: convergence                                | `casd-greenfield-converge`       |
 
-Skills marked _provisional_ in their header have not yet carried a real project through adoption and one archived change. Record any gap you hit in the adoption record.
+Skills marked _provisional_ in their header have not yet carried a real project through adoption and one archived change. Record any gap you hit in the adoption record. The kit's maintainer lifts the mark in a kit release; never edit an installed skill.
 
 <!-- End of CASD rules. -->

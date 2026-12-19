@@ -2,7 +2,7 @@
 name: casd-setup
 description: Install CASD in a project, update a project to this kit version, or start adopting CASD from a project's starting point. Use when the developer asks to set up, install, update or adopt CASD, or wants to start a new project or bring an existing one under CASD.
 metadata:
-  kit-version: "0.4.3"
+  kit-version: "0.4.4"
 ---
 
 # Set up CASD
@@ -37,7 +37,7 @@ A new project's concept can grow before any repository exists.
    - whether the project operates servers or other infrastructure, which adds the infrastructure guardrails;
    - the hold state: which modules are on hold, who decided it and when, or "No hold.";
    - the next eligible work, or "none until the developer decides". During adoption, this is the adoption itself;
-   - the gates: the commands that must pass before an archive and again on its result. Propose the project's existing check commands from its scripts, CI and documentation, and let the developer choose;
+   - the gates: the commands that must pass before an archive and again on its result. Propose the project's existing check commands from its scripts, CI and documentation, and let the developer choose. In a new project, a chosen gate may not be able to pass before the first code exists. Record it all the same, tell the developer which gates cannot run yet, and make the first implementation task of the first change the one that makes them pass;
    - IDs the project retired before adopting CASD, if its sources record any. An adoption skill may add more later.
 4. **Run the installer** against the project root:
 

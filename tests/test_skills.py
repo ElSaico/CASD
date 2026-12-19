@@ -12,7 +12,10 @@ KIT = Path(__file__).resolve().parent.parent
 SKILLS = KIT / "skills"
 RULES = SKILLS / "casd-setup/assets/AGENTS.md"
 LIFECYCLE = ["casd-frame", "casd-depth", "casd-specify", "casd-apply", "casd-accept"]
-EXERCISED = {"casd-brownfield-from-specs", "casd-brownfield-from-backlog", "casd-brownfield-converge"}
+EXERCISED = {
+    "casd-brownfield-from-specs", "casd-brownfield-from-backlog", "casd-brownfield-converge",
+    "casd-greenfield-from-idea", "casd-greenfield-from-research", "casd-greenfield-converge",
+}
 PROVISIONAL_MARK = "> *Provisional:*"
 OWN_FILE = re.compile(r"`(?:<[^`>]+>/)?((?:scripts|assets)/[^`\s]+)")
 

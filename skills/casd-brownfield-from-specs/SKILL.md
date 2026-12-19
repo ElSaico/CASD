@@ -2,7 +2,7 @@
 name: casd-brownfield-from-specs
 description: Start CASD adoption of an existing project whose accepted behavior is written down as specifications, rules or requirement documents. Use when the developer authorizes adoption and the project has such documents, with or without tests that refer to them.
 metadata:
-  kit-version: "0.4.3"
+  kit-version: "0.4.4"
 ---
 
 # Adopt an existing project: from written specifications

@@ -2,12 +2,10 @@
 name: casd-greenfield-from-idea
 description: Start a new CASD project from a vague idea that the developer has not yet written down, and grow it into a concept over as many sessions as it needs. Use when the developer describes something they want to build in a sentence or two, and there is no brief, prototype or design yet.
 metadata:
-  kit-version: "0.4.3"
+  kit-version: "0.4.4"
 ---
 
 # Start a new project: from a vague idea
-
-> *Provisional:* not yet carried through a real adoption and one archived change. Record any gap in `openspec/adoption/review.md`.
 
 **Outcome:** a concept the developer has confirmed, written as notes that separate what is settled, what is leaning, and what is parked with what will settle it; then, when the developer is ready to build, those notes frozen in the project's repository and an intake in `openspec/adoption/intake.md` drawn from them, ready for `casd-greenfield-converge`.
 
@@ -24,7 +22,7 @@ metadata:
    Stop when every open question is either settled or parked.
 6. **Play it back before writing.** Summarize the settled and parked sets and ask whether that is the shared understanding. Write only what the developer confirms. Leave out numbers, thresholds and limits the developer has not given; a design can be settled without them.
 7. **Keep the notes consistent.** Treat terms as a glossary, marking placeholders as such. When a term or working title changes, change it in every note and link. When decisions supersede earlier text, rewrite or remove the stale text and duplicates, keeping the decision history short.
-8. **When the developer wants to build,** commit the concept notes unchanged to `docs/concept/` in the project's repository, with the date they were frozen, and fill the intake (template in `casd-greenfield-converge`): settled behaviors become candidate requirements marked `stated` or `derived`, leaning ones stay `leaning`, and parked questions keep what will settle them. Commit, and continue with `casd-greenfield-converge`.
+8. **When the developer wants to build,** first finish any research or prototype the concept is still waiting for, so that the concept is frozen and the intake filled once, after the last entry skill, with every starting point listed. Then commit the concept notes unchanged to `docs/concept/` in the project's repository, with the date they were frozen, and fill the intake (template in `casd-greenfield-converge`): settled behaviors become candidate requirements marked `stated` or `derived`, leaning ones stay `leaning`, and parked questions keep what will settle them. Commit, and continue with `casd-greenfield-converge`.
 
 ## Informed by
 

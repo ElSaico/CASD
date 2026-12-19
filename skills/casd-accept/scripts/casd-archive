@@ -39,7 +39,7 @@ is committed. The helper never commits or pushes.
 OpenSpec comes from $OPENSPEC or PATH. Project settings live in
 openspec/casd.toml:
 
-    kit_version = "0.4.3"
+    kit_version = "0.4.4"
     retired_ids = ["R7"]          # optional: IDs retired before adoption
     [archive]
     gates = ["scripts/check.sh"]  # optional: commands run from the project root,
