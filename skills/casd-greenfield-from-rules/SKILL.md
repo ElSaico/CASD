@@ -2,7 +2,7 @@
 name: casd-greenfield-from-rules
 description: Start a new CASD project that implements an external body of rules or standards, such as a game's rules, a regulation, a protocol, a file format or an accessibility standard. Use when much of the project's behavior is defined by a document the developer did not write and does not control.
 metadata:
-  kit-version: "0.4.4"
+  kit-version: "0.4.5"
 ---
 
 # Start a new project: from external rules or standards

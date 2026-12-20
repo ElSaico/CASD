@@ -15,6 +15,7 @@ LIFECYCLE = ["casd-frame", "casd-depth", "casd-specify", "casd-apply", "casd-acc
 EXERCISED = {
     "casd-brownfield-from-specs", "casd-brownfield-from-backlog", "casd-brownfield-converge",
     "casd-greenfield-from-idea", "casd-greenfield-from-research", "casd-greenfield-converge",
+    "casd-greenfield-from-prototype",
 }
 PROVISIONAL_MARK = "> *Provisional:*"
 OWN_FILE = re.compile(r"`(?:<[^`>]+>/)?((?:scripts|assets)/[^`\s]+)")

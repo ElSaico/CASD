@@ -2,7 +2,7 @@
 name: casd-specify
 description: Write a CASD change's deltas, design and tasks, and obtain the developer's written approval of its scope. Use after casd-depth, and again whenever scope, behavior or acceptance criteria change materially.
 metadata:
-  kit-version: "0.4.4"
+  kit-version: "0.4.5"
 ---
 
 # Specify and get authorization
@@ -15,7 +15,8 @@ metadata:
    - Clarify boundaries and write observable criteria: each requirement states what SHALL happen, each scenario a **WHEN** and a **THEN** that a test or person can check.
    - Headings carry only the ID. `MODIFIED` repeats the whole requirement, including every existing scenario. A retitle uses `RENAMED`. A removal uses `REMOVED`, and the ID is never reused.
    - A new capability's delta starts with the `## Purpose` drafted in `casd-frame`.
-2. **Design** in `design.md`: the decisions and their alternatives, choosing the least complex design that meets the behavior. For a public interface, describe inputs, errors and compatibility. Add the **Security** section when a trust boundary is involved (template below).
+   - Keep each requirement's statement, before its scenarios, under 500 characters: strict validation rejects a longer one (observed in OpenSpec 2.4.1). Split a longer requirement into two IDs.
+2. **Design** in `design.md`: the decisions and their alternatives, choosing the least complex design that meets the behavior. For a public interface, describe inputs, errors and compatibility. Add the **Security** section when a trust boundary is involved (template below). When a component cannot be observed before approval, because it is not installed yet, name the task that will observe its defaults, and record them in that task's evidence in `tasks.md`, not in the design: an edit to the design after approval blocks the archive.
 3. **Tasks** in `tasks.md`, the change's only task list:
    - The first task is the developer's approval of the scope, and it blocks every other task.
    - Vertical slices, each small enough for one fresh session and checkable on its own.
@@ -24,6 +25,8 @@ metadata:
 4. **Validate** strictly, and fix what it reports.
 5. **Commit** the change, then ask the developer to review it at that revision. Present the success condition, the deltas, the open questions and, if present, the security note's residual risks.
 6. **Record the approval** in `tasks.md`, under the approval task (template below), and commit it. Implementation may start only now.
+
+   If the developer approves from a description before the text exists, write the text, commit it, and record that the approval was of the description, naming the revision that carries the text, and that the developer has not reviewed its wording. Offer them that revision to review.
 
    The record goes in `tasks.md`, never in `proposal.md`, `design.md` or a delta. The archive helper blocks when those differ from the approved revision, so writing the approval into them would block the change it approves.
 
