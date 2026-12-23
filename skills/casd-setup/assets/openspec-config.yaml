@@ -17,6 +17,7 @@ rules:
     - Requirement headings carry only the ID; retitle with RENAMED and never reuse a removed ID.
     - Give every requirement at least one scenario with WHEN and THEN.
     - A delta that creates a capability starts with a Purpose of at least 50 characters.
+    - Never put a Purpose in a delta for an existing capability; a stale one is rewritten under "## Purpose changes" in the proposal.
   design:
     - If the change adds or alters a trust boundary, include the Security section described in AGENTS.md.
     - Choose the least complex design that meets the approved behavior, and name the need behind any extension.

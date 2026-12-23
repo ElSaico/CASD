@@ -60,7 +60,7 @@ The script's header lists every check.
 Project settings go in `openspec/casd.toml`:
 
 ```toml
-kit_version = "0.4.5"
+kit_version = "0.4.6"
 retired_ids = ["R7"]                # optional: IDs retired before adopting CASD
 [archive]
 gates = ["scripts/check.sh"]        # optional: commands run from the project root, before the archive and on its result

@@ -12,11 +12,18 @@ Before the archive, any of these blocks it and nothing is changed (exit 1):
   - a requirement ID is duplicated across capabilities, or a delta adds an ID
     that was retired (removed by an archived change, or listed in casd.toml);
   - a delta creates a capability without a "## Purpose" section;
+  - a delta carries a "## Purpose" for a capability that already exists, which
+    OpenSpec ignores; or the proposal's "## Purpose changes" names no
+    capability or one the baseline lacks, gives a Purpose under 50 characters,
+    or changes one whose Purpose changed since <revision>;
   - planning is incomplete, a task is unchecked or the tree is not clean;
   - strict validation of the change or a configured project gate fails.
 Other active changes that touch the same requirements are reported.
 
 The archive runs as `openspec archive <change> --yes`, with no bypass options.
+OpenSpec changes no existing capability's Purpose, so the helper then writes
+each Purpose the proposal's "## Purpose changes" states (one "### <capability>"
+each) into the baseline.
 Afterwards the helper repairs relative links anywhere in the project's Markdown
 that the move broke, fails on any link it broke and could not repair, checks
 that requirements the change did not touch changed only in whitespace,
@@ -30,7 +37,8 @@ working tree for inspection.
 Last, it compares the new baseline with the accepted deltas: every added or
 modified requirement must read as its delta block, whitespace aside; every
 removed one must be gone; every renamed one must carry its new name; and a new
-capability's Purpose must be the delta's. If all of this holds, the result
+capability's Purpose must be the delta's, and each changed Purpose the
+proposal's. If all of this holds, the result
 contains nothing the developer has not already accepted, apart from the link
 repairs it lists, and the helper says so (exit 0). Otherwise it lists each
 difference and exits 4: the developer reviews the uncommitted diff before it
@@ -39,7 +47,7 @@ is committed. The helper never commits or pushes.
 OpenSpec comes from $OPENSPEC or PATH. Project settings live in
 openspec/casd.toml:
 
-    kit_version = "0.4.5"
+    kit_version = "0.4.6"
     retired_ids = ["R7"]          # optional: IDs retired before adoption
     [archive]
     gates = ["scripts/check.sh"]  # optional: commands run from the project root,
@@ -146,6 +154,30 @@ def section_text(text, heading):
     return "\n".join(lines) if inside else None
 
 
+def purpose_changes(proposal):
+    """{capability: Purpose} from a proposal's "## Purpose changes" section, one
+    "### <capability>" subsection each."""
+    body, out, key = section_text(proposal, "Purpose changes"), {}, None
+    for line in (body or "").splitlines():
+        if match := re.match(r"^###\s+`?([^`\s]+)`?\s*$", line):
+            key = match.group(1)
+            out[key] = []
+        elif key:
+            out[key].append(line)
+    return {capability: "\n".join(lines).strip() for capability, lines in out.items()}
+
+
+def with_purpose(text, purpose):
+    """A spec with its "## Purpose" section's body replaced; one without that section, as it is."""
+    lines = text.splitlines()
+    start = next((i for i, line in enumerate(lines) if line.strip().lower() == "## purpose"), None)
+    if start is None:
+        return text
+    end = next((i for i in range(start + 1, len(lines)) if SECTION.match(lines[i])), len(lines))
+    body = ["", *purpose.splitlines(), ""] if purpose else [""]
+    return "\n".join(lines[:start + 1] + body + lines[end:]) + "\n"
+
+
 def renames(text):
     """(from, to) pairs under a delta's "## RENAMED Requirements" heading."""
     pairs, inside, pending = [], False, None
@@ -239,6 +271,11 @@ def pre_archive(cli, root, change, reviewed, config):
     say("ok", f"planning complete; {progress['complete']}/{progress['total']} tasks checked (navigation only, not review evidence)")
 
     keys = delta_keys(native(cli, root, "show", change, "--type", "change"))
+    for delta in sorted((root / folder / "specs").glob("*/spec.md")):
+        capability = delta.parent.name
+        if file_at(root, head, f"openspec/specs/{capability}/spec.md") is not None and re.search(r"^## Purpose\s*$", delta.read_text(), re.M):
+            raise Blocked(f"the delta for {capability} has a '## Purpose' section, which OpenSpec ignores for an existing "
+                          "capability: state the new Purpose under '## Purpose changes' in the proposal")
     for capability in sorted({cap for cap, _ in keys}):
         path = f"openspec/specs/{capability}/spec.md"
         before, now = file_at(root, reviewed, path), file_at(root, head, path)
@@ -254,6 +291,23 @@ def pre_archive(cli, root, change, reviewed, config):
             if cap == capability and old.get(name) != new.get(name):
                 raise Blocked(f"baseline requirement {capability}/{name} changed since the reviewed revision")
     say("ok", f"touched baseline unchanged since review ({len(keys)} requirement(s))")
+
+    proposal = (root / folder / "proposal.md").read_text()
+    purposes = purpose_changes(proposal)
+    if section_text(proposal, "Purpose changes") is not None and not purposes:
+        raise Blocked("the proposal's '## Purpose changes' names no capability: give one '### <capability>' each")
+    for capability, text in sorted(purposes.items()):
+        path = f"openspec/specs/{capability}/spec.md"
+        before, now = file_at(root, reviewed, path), file_at(root, head, path)
+        if now is None or section_text(now, "Purpose") is None:
+            raise Blocked(f"the proposal's Purpose changes name no capability named {capability} with a Purpose in the "
+                          "baseline; a new capability's Purpose goes in its delta")
+        if len(squash(text)) < 50:
+            raise Blocked(f"the Purpose change for {capability} is shorter than 50 characters")
+        if before is None or squash(section_text(before, "Purpose") or "") != squash(section_text(now, "Purpose")):
+            raise Blocked(f"the Purpose of {capability} changed since the reviewed revision")
+    if purposes:
+        say("ok", f"Purpose changes name existing capabilities, unchanged since review ({', '.join(sorted(purposes))})")
 
     ids = baseline_ids(root)
     duplicates = {name: caps for name, caps in ids.items() if len(caps) > 1}
@@ -282,7 +336,7 @@ def pre_archive(cli, root, change, reviewed, config):
     run_gates(root, config, "")
     if git(root, "status", "--porcelain"):
         raise Blocked("a project gate modified the working tree")
-    return keys
+    return keys, purposes
 
 
 def run_gates(root, config, when):
@@ -339,7 +393,15 @@ def worktree_tree(root, temp):
     return run(["git", "write-tree"], root, env=env).stdout.strip()
 
 
-def post_archive(cli, root, change, keys, broken_before, config):
+def apply_purposes(root, purposes):
+    """Write each changed Purpose into the baseline: OpenSpec changes no existing capability's Purpose."""
+    for capability, text in sorted(purposes.items()):
+        spec = root / "openspec/specs" / capability / "spec.md"
+        spec.write_text(with_purpose(spec.read_text(), text))
+        say("ok", f"Purpose of {capability} set as the proposal states")
+
+
+def post_archive(cli, root, change, keys, purposes, broken_before, config):
     archive_root = root / "openspec/changes/archive"
     matches = [p for p in archive_root.iterdir() if p.is_dir() and re.fullmatch(rf"\d{{4}}-\d{{2}}-\d{{2}}-{re.escape(change)}", p.name)]
     if len(matches) != 1:
@@ -360,12 +422,16 @@ def post_archive(cli, root, change, keys, broken_before, config):
         raise Blocked("links broken by the archive: " + "; ".join(f"{p}: {t}" for p, t in sorted(broken_now - broken_before)))
     say("ok", "the archive broke no relative link in the project's Markdown files")
 
-    for capability in sorted({cap for cap, _ in keys}):
+    for capability in sorted({cap for cap, _ in keys} | set(purposes)):
         path = f"openspec/specs/{capability}/spec.md"
         before = file_at(root, "HEAD", path)
         if before is None:
             continue
         old, new = blocks(before), blocks((root / path).read_text())
+        if capability in purposes:
+            # The preamble may change only in its Purpose, which the comparison with the proposal judges.
+            if squash(with_purpose(old.pop(""), "")) != squash(with_purpose(new.pop(""), "")):
+                raise Blocked(f"{capability}/(preamble) changed beyond its Purpose")
         touched = {name for cap, name in keys if cap == capability}
         for name in sorted(set(old) - touched):
             if name in new and squash(old[name]) != squash(new[name]):
@@ -425,6 +491,10 @@ def differences_from_deltas(root, archived):
             purpose, accepted = section_text(spec.read_text(), "Purpose") if spec.exists() else None, section_text(delta, "Purpose")
             if purpose is None or squash(purpose) != squash(accepted or ""):
                 found.append(f"the new capability {capability} does not carry the delta's Purpose")
+    for capability, text in sorted(purpose_changes((archived / "proposal.md").read_text()).items()):
+        spec = root / "openspec/specs" / capability / "spec.md"
+        if squash(section_text(spec.read_text(), "Purpose") or "") != squash(text):
+            found.append(f"the Purpose of {capability} differs from the proposal's Purpose change")
     if found:
         raise Differs("; ".join(found))
     say("ok", "the new baseline reads exactly as the accepted deltas, whitespace aside")
@@ -441,7 +511,7 @@ def main():
         settings = root / "openspec/casd.toml"
         config = tomllib.loads(settings.read_text()) if settings.exists() else {}
         cli = openspec_cli()
-        keys = pre_archive(cli, root, args.change, reviewed, config)
+        keys, purposes = pre_archive(cli, root, args.change, reviewed, config)
         broken_before = broken_links(root, markdown_files(root))
     except Blocked as err:
         say("BLOCK", str(err))
@@ -449,7 +519,8 @@ def main():
         return 1
     try:
         run([cli, "archive", args.change, "--yes"], root)
-        archived = post_archive(cli, root, args.change, keys, broken_before, config)
+        apply_purposes(root, purposes)
+        archived = post_archive(cli, root, args.change, keys, purposes, broken_before, config)
         differences_from_deltas(root, archived)
     except Blocked as err:
         say("FAIL", str(err))

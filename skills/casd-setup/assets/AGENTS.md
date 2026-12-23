@@ -24,6 +24,7 @@ This project follows CASD, at the kit version recorded in `openspec/casd.toml`. 
 - A requirement heading carries only its ID, such as `### Requirement: AC1`. Put the title and meaning in the text. To retitle, use `RENAMED`; never reuse an ID that was removed.
 - Each requirement has at least one `#### Scenario:` with a **WHEN** and a **THEN**.
 - A delta that creates a capability starts with a `## Purpose` of at least 50 characters. OpenSpec copies it into the new baseline.
+- A change that makes an existing capability's Purpose stale rewrites it in the same change, under `## Purpose changes` in its `proposal.md`. OpenSpec ignores a delta's Purpose for an existing capability, so the archive helper writes it.
 - Before writing, surface assumptions or readings that could change the result. Record which question stays open when the evidence runs out.
 
 ### Security note

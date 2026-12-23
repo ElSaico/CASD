@@ -2,7 +2,7 @@
 name: casd-greenfield-from-research
 description: Start a new CASD project from a research question whose answer decides what to build, such as whether an approach is feasible, what an external system allows, or what users need. Use when the developer cannot say what the project should do until something is found out.
 metadata:
-  kit-version: "0.4.5"
+  kit-version: "0.4.6"
 ---
 
 # Start a new project: from a research question

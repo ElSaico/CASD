@@ -2,7 +2,7 @@
 name: casd-specify
 description: Write a CASD change's deltas, design and tasks, and obtain the developer's written approval of its scope. Use after casd-depth, and again whenever scope, behavior or acceptance criteria change materially.
 metadata:
-  kit-version: "0.4.5"
+  kit-version: "0.4.6"
 ---
 
 # Specify and get authorization
@@ -15,6 +15,7 @@ metadata:
    - Clarify boundaries and write observable criteria: each requirement states what SHALL happen, each scenario a **WHEN** and a **THEN** that a test or person can check.
    - Headings carry only the ID. `MODIFIED` repeats the whole requirement, including every existing scenario. A retitle uses `RENAMED`. A removal uses `REMOVED`, and the ID is never reused.
    - A new capability's delta starts with the `## Purpose` drafted in `casd-frame`.
+   - An existing capability's Purpose that the change makes stale is rewritten in this change. OpenSpec ignores a delta's `## Purpose` for a capability that already has one, and the archive helper blocks such a delta (observed in OpenSpec 2.4.1). Write the full new text in `proposal.md` instead, under `## Purpose changes`, one `### <capability>` each, at least 50 characters. The helper writes it into the baseline at the archive. A change that only rewrites a Purpose has `skip_specs: true` and no deltas.
    - Keep each requirement's statement, before its scenarios, under 500 characters: strict validation rejects a longer one (observed in OpenSpec 2.4.1). Split a longer requirement into two IDs.
 2. **Design** in `design.md`: the decisions and their alternatives, choosing the least complex design that meets the behavior. For a public interface, describe inputs, errors and compatibility. Add the **Security** section when a trust boundary is involved (template below). When a component cannot be observed before approval, because it is not installed yet, name the task that will observe its defaults, and record them in that task's evidence in `tasks.md`, not in the design: an edit to the design after approval blocks the archive.
 3. **Tasks** in `tasks.md`, the change's only task list:

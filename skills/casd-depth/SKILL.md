@@ -2,7 +2,7 @@
 name: casd-depth
 description: Choose how much review a CASD change needs, after its outcome is framed. Use right after casd-frame, or when a change's risk or scope shifts during work.
 metadata:
-  kit-version: "0.4.5"
+  kit-version: "0.4.6"
 ---
 
 # Choose the review depth
@@ -19,6 +19,8 @@ metadata:
 | creates a capability with material uncertainty, has conflicting sources, handles risky data, has external effects, or is costly to reverse | **Deep** | Focused discovery (see `casd-frame`, step 4) and an independent review before approval. |
 
 When in doubt between two depths, pick the deeper one and say why.
+
+A change to the baseline's own text is never Minimal, since the baseline changes only through an archive. A Purpose that no longer fits its capability is rewritten at Light depth, its new text under `## Purpose changes` in the proposal (see `casd-specify`).
 
 ## Deep review
 

@@ -2,7 +2,7 @@
 name: casd-accept
 description: Present a finished CASD change for the developer's acceptance, then archive it into the baseline. Use when every task in tasks.md is checked and its evidence recorded.
 metadata:
-  kit-version: "0.4.5"
+  kit-version: "0.4.6"
 ---
 
 # Accept and archive
@@ -24,7 +24,7 @@ metadata:
    python3 <this skill's folder>/scripts/casd-archive <change> --reviewed <revision>
    ```
 
-   Run it from the project root.
+   Run it from the project root. After OpenSpec's archive, it writes any Purpose the proposal changes into the baseline, since OpenSpec changes no existing capability's Purpose.
 
    `<revision>` is the one named in the latest recorded approval. If it blocks, fix the cause through the normal steps: an edited input goes back to `casd-specify` for approval; a baseline that moved goes back to review against the current baseline.
 5. **Commit the result.** The helper ends in one of three ways:

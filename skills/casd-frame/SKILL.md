@@ -2,7 +2,7 @@
 name: casd-frame
 description: Frame the outcome of a new CASD change before anything is specified. Use when the developer asks for new behavior, a fix with user-visible effect, or a new capability, and no change folder exists for it yet.
 metadata:
-  kit-version: "0.4.5"
+  kit-version: "0.4.6"
 ---
 
 # Frame the outcome
@@ -13,7 +13,7 @@ metadata:
 
 1. **Read before asking.** Read the CASD section of `AGENTS.md`, the hold state in `openspec/config.yaml`, the affected capabilities in `openspec/specs/`, any open changes in `openspec/changes/`, and the project's glossary and decision records where they exist. Stop if the work falls in a module on hold.
 2. **Check facts yourself.** Answer what the code, tests, configuration or documentation can answer. When a dependency's behavior matters, read its documentation for the version the project pins, and cite it.
-3. **Write the success condition.** Describe what a user, an operator or a test will observe, not how it will be built. Name the existing requirement IDs it touches, and the capabilities it creates.
+3. **Write the success condition.** Describe what a user, an operator or a test will observe, not how it will be built. Name the existing requirement IDs it touches, and the capabilities it creates. Read the Purpose of each capability it touches: if the change would leave a Purpose describing behavior the capability no longer has, the new Purpose belongs to this change (see `casd-specify`), not to a later one.
 4. **Surface what could change the result.** List assumptions and alternative readings of the request, each with its user-visible consequence. Ask the developer only about what you could not settle:
    - Several independent decisions: ask them together, in rounds, each with a suggested answer, and wait between rounds.
    - One consequential ambiguity: ask one question at a time until the intent is confirmed, then stop.

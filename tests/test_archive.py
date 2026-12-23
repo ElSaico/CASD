@@ -75,6 +75,8 @@ RENAME_C2 = """## RENAMED Requirements
 - TO: `### Requirement: C3`
 """
 
+NEW_PURPOSE = "Core behavior, greeting users by name and saying goodbye, that the fixture uses to exercise the helper."
+
 NEW_THING = """## Purpose
 
 The thing capability exists so the fixture can check how new capabilities are archived.
@@ -101,12 +103,14 @@ def git(root, *args):
     return subprocess.run(["git", *args], cwd=root, check=True, capture_output=True, text=True).stdout.strip()
 
 
-def add_change(root, name, deltas, tasks="- [x] 1.1 Do it\n", links=""):
+def add_change(root, name, deltas, tasks="- [x] 1.1 Do it\n", links="", purposes=None, skip_specs=False):
     folder = root / "openspec/changes" / name
-    write(folder / ".openspec.yaml", "schema: spec-driven\ncreated: 2026-12-10\n")
+    write(folder / ".openspec.yaml", "schema: spec-driven\ncreated: 2026-12-10\n" + ("skip_specs: true\n" if skip_specs else ""))
+    changes = "".join(f"### {capability}\n\n{text}\n\n" for capability, text in (purposes or {}).items())
     write(folder / "proposal.md", f"## Why\n\nFixture change {name}.{links}\n\n## What Changes\n\n- Fixture.\n\n"
                                   "## Capabilities\n\n### New Capabilities\n\n- None.\n\n### Modified Capabilities\n\n- None.\n\n"
-                                  "## Impact\n\nNone.\n")
+                                  + (f"## Purpose changes\n\n{changes}" if purposes else "")
+                                  + "## Impact\n\nNone.\n")
     write(folder / "design.md", "## Context\n\nFixture.\n\n## Decisions\n\n- None.\n")
     write(folder / "tasks.md", f"## 1. Work\n\n{tasks}")
     for capability, text in deltas.items():
@@ -181,6 +185,28 @@ class ArchiveHelper(unittest.TestCase):
         self.assertFalse(p.clean(), "the archive result should be left uncommitted")
         self.assertIn("the new baseline reads exactly as the accepted deltas", out)
         self.assertIn("nothing differs from what the developer accepted", out)
+
+    def test_purpose_change_beside_a_requirement_delta(self):
+        p = self.project()
+        add_change(p.root, "c", {"core": MODIFY_C1}, purposes={"core": NEW_PURPOSE})
+        code, out = p.archive("c", p.commit("change"))
+        self.assertEqual(code, 0, out)
+        spec = (p.root / "openspec/specs/core/spec.md").read_text()
+        self.assertIn(NEW_PURPOSE, spec)
+        self.assertNotIn(PURPOSE, spec)
+        self.assertIn("by name.", spec)
+        self.assertIn("Purpose of core set as the proposal states", out)
+        self.assertIn("reads exactly as the accepted deltas", out)
+
+    def test_purpose_change_alone_in_a_change_without_deltas(self):
+        p = self.project()
+        add_change(p.root, "c", {}, purposes={"core": NEW_PURPOSE}, skip_specs=True)
+        code, out = p.archive("c", p.commit("change"))
+        self.assertEqual(code, 0, out)
+        spec = (p.root / "openspec/specs/core/spec.md").read_text()
+        self.assertIn(NEW_PURPOSE, spec)
+        self.assertEqual(spec.replace(NEW_PURPOSE, PURPOSE), CORE, "only the Purpose may change")
+        self.assertIn("reads exactly as the accepted deltas", out)
 
     def test_removed_requirement_matches_its_delta(self):
         p = self.project()
@@ -307,6 +333,37 @@ class ArchiveHelper(unittest.TestCase):
         add_change(p.root, "c", {"thing": without_purpose})
         self.assertBlocked(p, p.archive("c", p.commit("change")), "has no '## Purpose' section")
 
+    def test_purpose_change_for_an_unknown_capability_blocks(self):
+        p = self.project()
+        add_change(p.root, "c", {"core": MODIFY_C1}, purposes={"nowhere": NEW_PURPOSE})
+        self.assertBlocked(p, p.archive("c", p.commit("change")), "no capability named nowhere")
+
+    def test_purpose_changes_naming_no_capability_block(self):
+        p = self.project()
+        add_change(p.root, "c", {"core": MODIFY_C1})
+        proposal = p.root / "openspec/changes/c/proposal.md"
+        proposal.write_text(proposal.read_text().replace("## Impact", f"## Purpose changes\n\n{NEW_PURPOSE}\n\n## Impact"))
+        self.assertBlocked(p, p.archive("c", p.commit("change")), "names no capability")
+
+    def test_short_purpose_change_blocks(self):
+        p = self.project()
+        add_change(p.root, "c", {"core": MODIFY_C1}, purposes={"core": "Too short."})
+        self.assertBlocked(p, p.archive("c", p.commit("change")), "shorter than 50 characters")
+
+    def test_delta_purpose_for_an_existing_capability_blocks(self):
+        p = self.project()
+        add_change(p.root, "c", {"core": f"## Purpose\n\n{NEW_PURPOSE}\n\n{MODIFY_C1}"})
+        self.assertBlocked(p, p.archive("c", p.commit("change")), "'## Purpose changes' in the proposal")
+
+    def test_purpose_changed_since_review_blocks(self):
+        p = self.project()
+        add_change(p.root, "c", {"core": MODIFY_C1}, purposes={"core": NEW_PURPOSE})
+        reviewed = p.commit("change")
+        spec = p.root / "openspec/specs/core/spec.md"
+        spec.write_text(spec.read_text().replace("exercise the CASD", "test the CASD"))
+        p.commit("another change rewrote the Purpose")
+        self.assertBlocked(p, p.archive("c", reviewed), "Purpose of core changed since the reviewed revision")
+
     def test_inputs_edited_after_approval_block(self):  # audit F8
         p = self.project()
         add_change(p.root, "c", {"core": MODIFY_C1})
@@ -391,6 +448,18 @@ class ArchiveHelper(unittest.TestCase):
         code, out = p.archive("c", head, openspec=fake)
         self.assertEqual(code, 3, out)
         self.assertIn("core/C2 changed beyond whitespace", out)
+
+    def test_preamble_edit_beside_a_purpose_change_fails(self):
+        p = self.project()
+        add_change(p.root, "c", {"core": MODIFY_C1}, purposes={"core": NEW_PURPOSE})
+        head = p.commit("change")
+        fake = wrapper(self.temp, """
+            "$REAL" "$@" || exit $?
+            [ "$1" = archive ] && sed -i 's/^# core Specification$/# core Specification, retitled/' openspec/specs/core/spec.md
+            exit 0""")
+        code, out = p.archive("c", head, openspec=fake)
+        self.assertEqual(code, 3, out)
+        self.assertIn("changed beyond its Purpose", out)
 
     def test_touched_requirement_unlike_its_delta_needs_review(self):
         p = self.project()
