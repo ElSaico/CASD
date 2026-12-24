@@ -2,7 +2,7 @@
 name: casd-greenfield-from-design
 description: Start a new CASD project from a visual design, such as mockups, wireframes, design-tool exports or sketches of screens. Use when the developer brings pictures of what the product should look like before any behavior is written down.
 metadata:
-  kit-version: "0.4.6"
+  kit-version: "0.4.7"
 ---
 
 # Start a new project: from a visual design

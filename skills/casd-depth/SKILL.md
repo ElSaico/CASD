@@ -2,7 +2,7 @@
 name: casd-depth
 description: Choose how much review a CASD change needs, after its outcome is framed. Use right after casd-frame, or when a change's risk or scope shifts during work.
 metadata:
-  kit-version: "0.4.6"
+  kit-version: "0.4.7"
 ---
 
 # Choose the review depth
@@ -25,6 +25,7 @@ A change to the baseline's own text is never Minimal, since the baseline changes
 ## Deep review
 
 - Give a fresh reviewer, with no stake in the draft, the proposal, deltas and design, and ask for omissions, contradictions and failure modes. Repeat at most three rounds, or stop earlier when a round finds nothing material.
+- If the last round still finds something material, its fixes have had no review. Either give a fresh reviewer one more round limited to those fixes, asking only whether each finding is resolved and whether the fix introduced a new problem, or present the fixes to the developer marked as unreviewed. Record which, in the proposal with the round's findings.
 - Record each finding and its disposition (accepted, rejected with reason, or open) in the proposal.
 - The developer decides every unresolved question of intent. A reviewer's agreement is not approval.
 
